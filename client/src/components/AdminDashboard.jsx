@@ -4,7 +4,8 @@ import {
   Store, Clock, AlertTriangle, CheckCircle, 
   RefreshCw, Plus, Database, Cloud, FileText, Search,
   Power, Printer, ExternalLink,
-  Ban, Trash2, Lock, Eye, EyeOff, X, Copy, Check, Key, Percent
+  Ban, Trash2, Lock, Eye, EyeOff, X, Copy, Check, Key, Percent,
+  ClipboardCheck, Smartphone, History, AlertCircle, Calendar
 } from 'lucide-react';
 import { sounds } from '../soundEffects';
 
@@ -35,6 +36,23 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
   const [commissionUpdating, setCommissionUpdating] = useState(false);
   const [commissionSuccessMsg, setCommissionSuccessMsg] = useState('');
   const [commissionErrorMsg, setCommissionErrorMsg] = useState('');
+  const [posControlTarget, setPosControlTarget] = useState(null);
+  const [posControlStatus, setPosControlStatus] = useState('conforme');
+  const [posControlNotes, setPosControlNotes] = useState('');
+  const [posControlCash, setPosControlCash] = useState('');
+  const [posControlDeviceId, setPosControlDeviceId] = useState('');
+  const [posControlSubmitting, setPosControlSubmitting] = useState(false);
+  const [posControlSuccessMsg, setPosControlSuccessMsg] = useState('');
+  const [posControlErrorMsg, setPosControlErrorMsg] = useState('');
+  const [posHistoryTarget, setPosHistoryTarget] = useState(null);
+  const [posHistoryList, setPosHistoryList] = useState([]);
+  const [posHistoryLoading, setPosHistoryLoading] = useState(false);
+  const [posDeviceTarget, setPosDeviceTarget] = useState(null);
+  const [posNewDeviceId, setPosNewDeviceId] = useState('');
+  const [posDeviceSubmitting, setPosDeviceSubmitting] = useState(false);
+  const [posDeviceSuccessMsg, setPosDeviceSuccessMsg] = useState('');
+  const [posDeviceErrorMsg, setPosDeviceErrorMsg] = useState('');
+  const [posAuditFilter, setPosAuditFilter] = useState('all');
   const [refreshing, setRefreshing] = useState(false);
   const [showAddAgent, setShowAddAgent] = useState(false);
   const [showAddBlock, setShowAddBlock] = useState(false);
@@ -401,10 +419,128 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
     }
   };
 
+  // POS Control & Audit Handlers
+  const handleOpenControlModal = (agent) => {
+    sounds.tap?.();
+    setPosControlTarget(agent);
+    setPosControlStatus(agent.controlStatus || 'conforme');
+    setPosControlNotes(agent.controlNotes || '');
+    setPosControlCash('');
+    setPosControlDeviceId(agent.deviceFingerprint || agent.posId || '');
+    setPosControlSuccessMsg('');
+    setPosControlErrorMsg('');
+  };
+
+  const handleSavePosControl = async (e) => {
+    e.preventDefault();
+    if (!posControlTarget) return;
+    setPosControlSubmitting(true);
+    setPosControlErrorMsg('');
+    setPosControlSuccessMsg('');
+
+    try {
+      const res = await fetch('/api/pos/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          posId: posControlTarget.posId,
+          userId: posControlTarget.id,
+          controlledBy: currentUser?.name || currentUser?.username || 'Administrateur Central',
+          status: posControlStatus,
+          notes: posControlNotes,
+          cashVerified: Number(posControlCash || 0),
+          deviceIdVerified: posControlDeviceId || null,
+          requesterRole: currentUser?.role || 'admin'
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erè pandan anrejistreman kontwòl la');
+
+      if (sounds.winner) sounds.winner(); else sounds.tap?.();
+      setPosControlSuccessMsg(lang === 'ht' ? 'Kontwòl POS anrejistre avèk siksè!' : 'Contrôle POS enregistré avec succès !');
+      await fetchDashboardData();
+
+      setTimeout(() => {
+        setPosControlTarget(null);
+        setPosControlSuccessMsg('');
+      }, 1500);
+    } catch (err) {
+      if (sounds.error) sounds.error();
+      setPosControlErrorMsg(err.message);
+    } finally {
+      setPosControlSubmitting(false);
+    }
+  };
+
+  const handleOpenHistoryModal = async (agent) => {
+    sounds.tap?.();
+    setPosHistoryTarget(agent);
+    setPosHistoryLoading(true);
+    try {
+      const res = await fetch(`/api/pos/controls?posId=${encodeURIComponent(agent.posId || '')}`);
+      if (res.ok) {
+        setPosHistoryList(await res.json());
+      } else {
+        setPosHistoryList([]);
+      }
+    } catch (e) {
+      setPosHistoryList([]);
+    } finally {
+      setPosHistoryLoading(false);
+    }
+  };
+
+  const handleSaveDeviceBinding = async (e) => {
+    e.preventDefault();
+    if (!posDeviceTarget) return;
+    setPosDeviceSubmitting(true);
+    setPosDeviceErrorMsg('');
+    setPosDeviceSuccessMsg('');
+
+    try {
+      const res = await fetch('/api/pos/device', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: posDeviceTarget.id,
+          posId: posDeviceTarget.posId,
+          deviceId: posNewDeviceId,
+          requesterRole: currentUser?.role || 'admin'
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erè nan chanje aparèy la');
+
+      if (sounds.success) sounds.success(); else sounds.tap?.();
+      setPosDeviceSuccessMsg(lang === 'ht' ? 'Aparèy otorize mete ajou avèk siksè!' : 'Dispositif autorisé mis à jour avec succès !');
+      await fetchDashboardData();
+      setTimeout(() => {
+        setPosDeviceTarget(null);
+        setPosDeviceSuccessMsg('');
+      }, 1500);
+    } catch (err) {
+      if (sounds.error) sounds.error();
+      setPosDeviceErrorMsg(err.message);
+    } finally {
+      setPosDeviceSubmitting(false);
+    }
+  };
+
   const availableTeams = Array.from(new Set(agents.map(a => a.teamName).filter(Boolean)));
   const availableSupervisors = agents.filter(a => a.role === 'moderator' || a.role === 'admin');
+  
+  const totalPosCount = agents.filter(a => a.role === 'agent' || a.posId).length;
+  const posOkCount = agents.filter(a => a.controlAlert === 'ok').length;
+  const posWarningCount = agents.filter(a => a.controlAlert === 'warning').length;
+  const posOverdueCount = agents.filter(a => a.controlAlert === 'overdue' || a.controlAlert === 'never').length;
+
   const visibleAgents = agents.filter(a => {
     if (selectedTeam !== 'all' && a.teamName !== selectedTeam) return false;
+    if (posAuditFilter === 'ok' && a.controlAlert !== 'ok') return false;
+    if (posAuditFilter === 'warning' && a.controlAlert !== 'warning') return false;
+    if (posAuditFilter === 'overdue' && a.controlAlert !== 'overdue' && a.controlAlert !== 'never') return false;
     return true;
   });
 
@@ -756,6 +892,131 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
             </form>
           )}
 
+          {/* POS Audit & Control Summary Banner (Notice de Contrôle de Caisse) */}
+          <div style={{
+            background: posOverdueCount > 0 
+              ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.12), rgba(245, 158, 11, 0.08))' 
+              : 'linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(59, 130, 246, 0.08))',
+            border: `1px solid ${posOverdueCount > 0 ? 'rgba(239, 68, 68, 0.35)' : 'rgba(16, 185, 129, 0.25)'}`,
+            borderRadius: '12px',
+            padding: '14px 18px',
+            margin: '1rem 0',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{
+                width: '42px',
+                height: '42px',
+                borderRadius: '10px',
+                background: posOverdueCount > 0 ? 'rgba(239, 68, 68, 0.2)' : 'rgba(16, 185, 129, 0.2)',
+                color: posOverdueCount > 0 ? '#ef4444' : '#10b981',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}>
+                {posOverdueCount > 0 ? <AlertTriangle size={24} /> : <ClipboardCheck size={24} />}
+              </div>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: '0.98rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span>{lang === 'ht' ? "AVISO KONTWÒL & ODIT TÈMINAL POS" : "AVIS DE CONTRÔLE & AUDIT DES TERMINAUX POS"}</span>
+                  {posOverdueCount > 0 && (
+                    <span style={{
+                      background: '#ef4444',
+                      color: '#fff',
+                      fontSize: '0.72rem',
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                      fontWeight: 700
+                    }}>
+                      {posOverdueCount} {lang === 'ht' ? "bezwen kontwòl" : "requièrent contrôle"}
+                    </span>
+                  )}
+                </div>
+                <div style={{ fontSize: '0.82rem', opacity: 0.85, marginTop: '2px' }}>
+                  {posOverdueCount > 0 
+                    ? (lang === 'ht' 
+                        ? `Atansyon Admin: Gen ${posOverdueCount} tèminal ki depase 7 jou san kontwòl oswa ki pa janm enspekte.` 
+                        : `Attention Admin : ${posOverdueCount} terminaux ont dépassé 7 jours sans audit ou n'ont jamais été inspectés.`)
+                    : (lang === 'ht' 
+                        ? "Tout tèminal POS yo gen kontwòl odit yo a jou resamman." 
+                        : "Tous les terminaux POS ont un contrôle d'audit récent à jour.")}
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Filters */}
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => setPosAuditFilter('all')}
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: '6px',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  background: posAuditFilter === 'all' ? 'var(--primary-color, #f59e0b)' : 'rgba(255,255,255,0.06)',
+                  color: posAuditFilter === 'all' ? '#000' : 'var(--text-primary)',
+                  border: '1px solid rgba(255,255,255,0.1)'
+                }}
+              >
+                {lang === 'ht' ? "Tout POS" : "Tous"} ({totalPosCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setPosAuditFilter('ok')}
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: '6px',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  background: posAuditFilter === 'ok' ? '#10b981' : 'rgba(16, 185, 129, 0.1)',
+                  color: posAuditFilter === 'ok' ? '#fff' : '#34d399',
+                  border: '1px solid rgba(16, 185, 129, 0.3)'
+                }}
+              >
+                ✅ {lang === 'ht' ? "A jou" : "À jour"} ({posOkCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setPosAuditFilter('warning')}
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: '6px',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  background: posAuditFilter === 'warning' ? '#f59e0b' : 'rgba(245, 158, 11, 0.1)',
+                  color: posAuditFilter === 'warning' ? '#000' : '#fbbf24',
+                  border: '1px solid rgba(245, 158, 11, 0.3)'
+                }}
+              >
+                ⚠️ {lang === 'ht' ? "Rekòmande" : "Recommandé"} ({posWarningCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setPosAuditFilter('overdue')}
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: '6px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  background: posAuditFilter === 'overdue' ? '#ef4444' : 'rgba(239, 68, 68, 0.12)',
+                  color: posAuditFilter === 'overdue' ? '#fff' : '#f87171',
+                  border: '1px solid rgba(239, 68, 68, 0.35)'
+                }}
+              >
+                🚨 {lang === 'ht' ? "An reta / Pa janm fèt" : "En retard"} ({posOverdueCount})
+              </button>
+            </div>
+          </div>
+
           {/* Agents Table */}
           <div className="admin-table-wrapper">
             <table className="admin-table">
@@ -765,6 +1026,7 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
                   <th>{t.team || "Ekip"}</th>
                   <th>{t.terminalId || "Tèminal POS"}</th>
                   <th>{t.branch || "Sikisal"}</th>
+                  <th>{lang === 'ht' ? "Dènye Kontwòl" : "Dernier Contrôle"}</th>
                   <th>{t.todaySales || "Vant Jodi a"}</th>
                   <th>{lang === 'ht' ? "Komisyon" : "Commission"}</th>
                   <th>{t.status || "Eta"}</th>
@@ -800,9 +1062,91 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
                       )}
                     </td>
                     <td>
-                      <span className="badge-pos-id">{a.posId}</span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                        <span className="badge-pos-id">{a.posId}</span>
+                        {!isModerator && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPosDeviceTarget(a);
+                              setPosNewDeviceId(a.posId || '');
+                              setPosDeviceSuccessMsg('');
+                              setPosDeviceErrorMsg('');
+                            }}
+                            style={{
+                              background: 'transparent',
+                              border: 'none',
+                              color: '#94a3b8',
+                              fontSize: '10px',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '3px',
+                              padding: 0
+                            }}
+                            title="Lye oswa chanje aparèy la"
+                          >
+                            <Smartphone size={10} />
+                            <span>{lang === 'ht' ? "Aparèy ID" : "Lier appareil"}</span>
+                          </button>
+                        )}
+                      </div>
                     </td>
                     <td>{a.branchName}</td>
+                    {/* Notice of Last Control / Audit */}
+                    <td>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                        {a.lastControlledAt ? (
+                          <>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                              <span style={{
+                                fontSize: '10px',
+                                fontWeight: 700,
+                                padding: '2px 6px',
+                                borderRadius: '4px',
+                                background: a.controlAlert === 'ok' ? 'rgba(34, 197, 94, 0.2)' : a.controlAlert === 'warning' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(239, 68, 68, 0.2)',
+                                color: a.controlAlert === 'ok' ? '#4ade80' : a.controlAlert === 'warning' ? '#facc15' : '#f87171',
+                                border: `1px solid ${a.controlAlert === 'ok' ? 'rgba(34, 197, 94, 0.4)' : a.controlAlert === 'warning' ? 'rgba(245, 158, 11, 0.4)' : 'rgba(239, 68, 68, 0.4)'}`
+                              }}>
+                                {a.controlAlert === 'ok' ? "✅ A JOU" : a.controlAlert === 'warning' ? `⚠️ +${a.lastControlDaysAgo}J` : `🚨 +${a.lastControlDaysAgo}J`}
+                              </span>
+                              <span style={{
+                                fontSize: '10px',
+                                padding: '1px 5px',
+                                borderRadius: '3px',
+                                background: a.controlStatus === 'conforme' ? 'rgba(34,197,94,0.15)' : a.controlStatus === 'observation' ? 'rgba(234,179,8,0.15)' : 'rgba(239,68,68,0.15)',
+                                color: a.controlStatus === 'conforme' ? '#4ade80' : a.controlStatus === 'observation' ? '#facc15' : '#f87171'
+                              }}>
+                                {a.controlStatus === 'conforme' ? "Conforme" : a.controlStatus === 'observation' ? "Réserve" : "Anomalie"}
+                              </span>
+                            </div>
+                            <span style={{ fontSize: '0.78rem', fontWeight: 600 }}>
+                              {new Date(a.lastControlledAt).toLocaleDateString(undefined, { day: '2-digit', month: 'short' })}, {new Date(a.lastControlledAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                            <span style={{ fontSize: '0.68rem', opacity: 0.7 }}>
+                              pa {a.lastControlledBy || 'Admin'}
+                            </span>
+                          </>
+                        ) : (
+                          <span style={{
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            background: 'rgba(239, 68, 68, 0.15)',
+                            color: '#f87171',
+                            border: '1px solid rgba(239, 68, 68, 0.3)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            width: 'fit-content'
+                          }}>
+                            <AlertTriangle size={12} />
+                            {lang === 'ht' ? "Pa janm kontwole" : "Jamais contrôlé"}
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td>
                       <strong className="agent-sales-val">
                         {currencySymbol} {(a.todaySales || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
@@ -858,6 +1202,49 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
                         >
                           <Eye size={13} />
                           <span>{lang === 'ht' ? "Pwofil & Vant" : "Profil & Ventes"}</span>
+                        </button>
+                        {!isModerator && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenControlModal(a)}
+                            style={{
+                              padding: '6px 10px',
+                              borderRadius: '6px',
+                              border: '1px solid rgba(16, 185, 129, 0.4)',
+                              background: 'rgba(16, 185, 129, 0.15)',
+                              color: '#34d399',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              fontSize: '11px'
+                            }}
+                            title={lang === 'ht' ? "Fè Kontwòl & Odit POS sa a" : "Effectuer le Contrôle / Audit POS"}
+                          >
+                            <ClipboardCheck size={13} />
+                            <span>{lang === 'ht' ? "Kontwòl" : "Contrôle"}</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleOpenHistoryModal(a)}
+                          style={{
+                            padding: '6px 8px',
+                            borderRadius: '6px',
+                            border: '1px solid rgba(148, 163, 184, 0.3)',
+                            background: 'rgba(148, 163, 184, 0.1)',
+                            color: '#94a3b8',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '3px',
+                            fontSize: '11px'
+                          }}
+                          title={lang === 'ht' ? "Gade Istorik Kontwòl" : "Historique des Contrôles"}
+                        >
+                          <History size={13} />
                         </button>
                         {!isModerator && (
                           <button
@@ -1972,6 +2359,143 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
                 </div>
               </div>
 
+              {/* POS Terminal & Audit Control Card */}
+              <div style={{
+                background: 'rgba(16, 185, 129, 0.05)',
+                border: '1px solid rgba(16, 185, 129, 0.25)',
+                borderRadius: '12px',
+                padding: '1rem 1.25rem',
+                marginBottom: '1.25rem'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '8px' }}>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#34d399', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <ClipboardCheck size={16} />
+                    <span>{lang === 'ht' ? "Jesyon & Kontwòl Tèminal POS" : "Gestion & Contrôle Terminal POS"}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    {!isModerator && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenControlModal(selectedUserModal)}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: '6px',
+                          border: '1px solid rgba(16, 185, 129, 0.5)',
+                          background: 'rgba(16, 185, 129, 0.2)',
+                          color: '#34d399',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px'
+                        }}
+                      >
+                        <ClipboardCheck size={13} />
+                        <span>{lang === 'ht' ? "Fè Kontwòl Kounye a" : "Effectuer Contrôle"}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleOpenHistoryModal(selectedUserModal)}
+                      style={{
+                        padding: '5px 8px',
+                        borderRadius: '6px',
+                        border: '1px solid rgba(148, 163, 184, 0.3)',
+                        background: 'rgba(148, 163, 184, 0.1)',
+                        color: '#94a3b8',
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px'
+                      }}
+                    >
+                      <History size={13} />
+                      <span>{lang === 'ht' ? "Istorik" : "Historique"}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem', fontSize: '0.85rem' }}>
+                  <div style={{ background: 'rgba(0,0,0,0.25)', padding: '8px 12px', borderRadius: '8px' }}>
+                    <div style={{ opacity: 0.65, fontSize: '0.72rem', marginBottom: '2px' }}>
+                      {lang === 'ht' ? "Estati Dènye Kontwòl:" : "Statut Dernier Contrôle:"}
+                    </div>
+                    <div>
+                      {selectedUserModal.lastControlledAt ? (
+                        <span style={{
+                          fontWeight: 700,
+                          color: selectedUserModal.controlStatus === 'conforme' ? '#4ade80' : selectedUserModal.controlStatus === 'observation' ? '#facc15' : '#f87171'
+                        }}>
+                          {selectedUserModal.controlStatus === 'conforme' ? "✅ Conforme" : selectedUserModal.controlStatus === 'observation' ? "⚠️ Avec réserve" : "🚨 Anomalie"}
+                        </span>
+                      ) : (
+                        <span style={{ color: '#f87171', fontWeight: 700 }}>
+                          🚨 {lang === 'ht' ? "Pa janm kontwole" : "Jamais contrôlé"}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div style={{ background: 'rgba(0,0,0,0.25)', padding: '8px 12px', borderRadius: '8px' }}>
+                    <div style={{ opacity: 0.65, fontSize: '0.72rem', marginBottom: '2px' }}>
+                      {lang === 'ht' ? "Dat Dènye Kontwòl:" : "Date Dernier Contrôle:"}
+                    </div>
+                    <div style={{ fontWeight: 600 }}>
+                      {selectedUserModal.lastControlledAt ? (
+                        <>
+                          {new Date(selectedUserModal.lastControlledAt).toLocaleDateString()} {new Date(selectedUserModal.lastControlledAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          <span style={{ fontSize: '0.72rem', opacity: 0.7, display: 'block' }}>
+                            ({selectedUserModal.lastControlDaysAgo === 0 ? "Jodi a" : `sa gen ${selectedUserModal.lastControlDaysAgo} jou`})
+                          </span>
+                        </>
+                      ) : '---'}
+                    </div>
+                  </div>
+
+                  <div style={{ background: 'rgba(0,0,0,0.25)', padding: '8px 12px', borderRadius: '8px' }}>
+                    <div style={{ opacity: 0.65, fontSize: '0.72rem', marginBottom: '2px' }}>
+                      {lang === 'ht' ? "Oditè / Enspektè:" : "Auditeur / Contrôleur:"}
+                    </div>
+                    <div style={{ fontWeight: 600, color: '#38bdf8' }}>
+                      {selectedUserModal.lastControlledBy || '---'}
+                    </div>
+                  </div>
+
+                  <div style={{ background: 'rgba(0,0,0,0.25)', padding: '8px 12px', borderRadius: '8px' }}>
+                    <div style={{ opacity: 0.65, fontSize: '0.72rem', marginBottom: '2px', display: 'flex', justifyContent: 'space-between' }}>
+                      <span>{lang === 'ht' ? "Aparèy Fizik (Device ID):" : "Appareil Physique:"}</span>
+                      {!isModerator && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPosDeviceTarget(selectedUserModal);
+                            setPosNewDeviceId(selectedUserModal.deviceFingerprint || '');
+                            setPosDeviceSuccessMsg('');
+                            setPosDeviceErrorMsg('');
+                          }}
+                          style={{ background: 'none', border: 'none', color: '#60a5fa', cursor: 'pointer', fontSize: '0.7rem', padding: 0 }}
+                        >
+                          {lang === 'ht' ? "Chanje" : "Lier"}
+                        </button>
+                      )}
+                    </div>
+                    <div className="mono" style={{ fontWeight: 700, fontSize: '0.8rem', color: selectedUserModal.deviceFingerprint ? '#60a5fa' : '#94a3b8', wordBreak: 'break-all' }}>
+                      {selectedUserModal.deviceFingerprint || selectedUserModal.posId || 'Non défini'}
+                    </div>
+                  </div>
+                </div>
+
+                {selectedUserModal.controlNotes && (
+                  <div style={{ marginTop: '0.65rem', background: 'rgba(0,0,0,0.3)', padding: '8px 12px', borderRadius: '8px', fontSize: '0.78rem' }}>
+                    <span style={{ opacity: 0.7, fontWeight: 600 }}>📝 {lang === 'ht' ? "Nòt dènye kontwòl:" : "Notes du contrôle:"} </span>
+                    <span>{selectedUserModal.controlNotes}</span>
+                  </div>
+                )}
+              </div>
+
               {/* Financial Performance KPI Boxes */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.85rem', marginBottom: '1.25rem' }}>
                 <div style={{ background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.25)', borderRadius: '10px', padding: '12px' }}>
@@ -2898,6 +3422,600 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
                     <>
                       <Check size={16} />
                       <span>{lang === 'ht' ? "Sove Komisyon" : "Sauvegarder"}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* POS Control / Audit Modal */}
+      {posControlTarget && (
+        <div 
+          onClick={() => !posControlSubmitting && setPosControlTarget(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.75)',
+            backdropFilter: 'blur(5px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 10000,
+            padding: '1rem'
+          }}
+        >
+          <div 
+            onClick={e => e.stopPropagation()}
+            style={{
+              background: 'var(--bg-card, #1e293b)',
+              border: '1px solid rgba(16, 185, 129, 0.3)',
+              borderRadius: '16px',
+              maxWidth: '540px',
+              width: '100%',
+              padding: '1.5rem',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.6)',
+              maxHeight: '90vh',
+              overflowY: 'auto'
+            }}
+          >
+            {/* Header */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '10px',
+                  background: 'rgba(16, 185, 129, 0.2)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#34d399'
+                }}>
+                  <ClipboardCheck size={22} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>
+                    {lang === 'ht' ? "Kontwòl & Odit Tèminal POS" : "Contrôle & Audit Terminal POS"}
+                  </h3>
+                  <div style={{ fontSize: '0.8rem', opacity: 0.7 }}>
+                    {posControlTarget.name} • <span className="mono" style={{ color: '#38bdf8' }}>{posControlTarget.posId || 'POS'}</span>
+                  </div>
+                </div>
+              </div>
+              <button 
+                onClick={() => setPosControlTarget(null)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: 'var(--text-secondary)'
+                }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Notice of Last Control */}
+            <div style={{
+              background: posControlTarget.lastControlledAt 
+                ? (posControlTarget.controlAlert === 'ok' ? 'rgba(34,197,94,0.1)' : posControlTarget.controlAlert === 'warning' ? 'rgba(234,179,8,0.1)' : 'rgba(239,68,68,0.1)')
+                : 'rgba(239,68,68,0.15)',
+              border: `1px solid ${posControlTarget.lastControlledAt 
+                ? (posControlTarget.controlAlert === 'ok' ? 'rgba(34,197,94,0.3)' : posControlTarget.controlAlert === 'warning' ? 'rgba(234,179,8,0.3)' : 'rgba(239,68,68,0.3)')
+                : 'rgba(239,68,68,0.4)'}`,
+              borderRadius: '10px',
+              padding: '12px 14px',
+              marginBottom: '1.25rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '4px'
+            }}>
+              <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700, opacity: 0.8, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Clock size={13} />
+                <span>{lang === 'ht' ? "Aviso Dènye Kontwòl la" : "Avis du dernier contrôle"}</span>
+              </div>
+              {posControlTarget.lastControlledAt ? (
+                <div style={{ fontSize: '0.88rem' }}>
+                  <strong>{new Date(posControlTarget.lastControlledAt).toLocaleDateString()} {new Date(posControlTarget.lastControlledAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</strong>
+                  <span style={{ opacity: 0.8, marginLeft: '6px' }}>
+                    ({posControlTarget.lastControlDaysAgo === 0 ? "Jodi a" : `sa gen ${posControlTarget.lastControlDaysAgo} jou`})
+                  </span>
+                  <div style={{ fontSize: '0.78rem', opacity: 0.8, marginTop: '2px' }}>
+                    Oditè: <strong>{posControlTarget.lastControlledBy || 'Admin'}</strong> • Estati: <strong>{posControlTarget.controlStatus}</strong>
+                  </div>
+                </div>
+              ) : (
+                <div style={{ fontSize: '0.88rem', color: '#f87171', fontWeight: 700 }}>
+                  🚨 {lang === 'ht' ? "Tèminal sa a pa janm kontwole depi li te kreye!" : "Ce terminal n'a jamais été contrôlé !"}
+                </div>
+              )}
+            </div>
+
+            {/* Control Form */}
+            <form onSubmit={handleSavePosControl} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '6px' }}>
+                  {lang === 'ht' ? "Estati Enspeksyon / Odit la" : "Statut de l'Inspection"}
+                </label>
+                <select
+                  value={posControlStatus}
+                  onChange={e => setPosControlStatus(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                    background: 'rgba(0,0,0,0.3)',
+                    border: '1px solid rgba(255,255,255,0.15)',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.9rem',
+                    fontWeight: 600
+                  }}
+                >
+                  <option value="conforme">✅ Conforme (Tout nòmal & an règ)</option>
+                  <option value="observation">⚠️ Avec réserve (Ti obsèvasyon minè)</option>
+                  <option value="anomalie">🚨 Anomalie (Pwoblèm lajan / enprimant / kès)</option>
+                </select>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '6px' }}>
+                    {lang === 'ht' ? "Lajan nan Kès Verifye" : "Espèces vérifiées en caisse"}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="0.00"
+                    value={posControlCash}
+                    onChange={e => setPosControlCash(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: '8px',
+                      background: 'rgba(0,0,0,0.3)',
+                      border: '1px solid rgba(255,255,255,0.15)',
+                      color: 'var(--text-primary)',
+                      fontSize: '0.9rem'
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '6px' }}>
+                    {lang === 'ht' ? "ID Aparèy Verifye" : "ID Appareil Vérifié"}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="ex: SUNMI-V2S-9842"
+                    value={posControlDeviceId}
+                    onChange={e => setPosControlDeviceId(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: '8px',
+                      background: 'rgba(0,0,0,0.3)',
+                      border: '1px solid rgba(255,255,255,0.15)',
+                      color: 'var(--text-primary)',
+                      fontSize: '0.85rem'
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '6px' }}>
+                  {lang === 'ht' ? "Nòt & Detay Enspeksyon an" : "Rapport & Notes de l'Inspection"}
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder={lang === 'ht' ? "Egzanp: Caisse comptée exacte, papier vérifié, terminal propre et conforme..." : "Exemple: Caisse exacte, papier vérifié, terminal propre..."}
+                  value={posControlNotes}
+                  onChange={e => setPosControlNotes(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                    background: 'rgba(0,0,0,0.3)',
+                    border: '1px solid rgba(255,255,255,0.15)',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.85rem',
+                    resize: 'vertical'
+                  }}
+                />
+              </div>
+
+              {posControlErrorMsg && (
+                <div style={{
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  background: 'rgba(239, 68, 68, 0.15)',
+                  border: '1px solid rgba(239, 68, 68, 0.3)',
+                  color: '#f87171',
+                  fontSize: '0.82rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}>
+                  <AlertCircle size={15} />
+                  <span>{posControlErrorMsg}</span>
+                </div>
+              )}
+
+              {posControlSuccessMsg && (
+                <div style={{
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  background: 'rgba(34, 197, 94, 0.15)',
+                  border: '1px solid rgba(34, 197, 94, 0.3)',
+                  color: '#4ade80',
+                  fontSize: '0.82rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}>
+                  <CheckCircle size={15} />
+                  <span>{posControlSuccessMsg}</span>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
+                <button
+                  type="button"
+                  disabled={posControlSubmitting}
+                  onClick={() => setPosControlTarget(null)}
+                  style={{
+                    padding: '10px 16px',
+                    borderRadius: '8px',
+                    background: 'rgba(255, 255, 255, 0.06)',
+                    border: '1px solid rgba(255, 255, 255, 0.12)',
+                    color: 'var(--text-primary)',
+                    fontWeight: 600,
+                    cursor: 'pointer'
+                  }}
+                >
+                  {lang === 'ht' ? "Anile" : "Annuler"}
+                </button>
+                <button
+                  type="submit"
+                  disabled={posControlSubmitting}
+                  style={{
+                    padding: '10px 18px',
+                    borderRadius: '8px',
+                    background: 'linear-gradient(135deg, #059669, #047857)',
+                    border: 'none',
+                    color: '#fff',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  {posControlSubmitting ? (
+                    <span>{lang === 'ht' ? "Ap anrejistre..." : "Enregistrement..."}</span>
+                  ) : (
+                    <>
+                      <ClipboardCheck size={16} />
+                      <span>{lang === 'ht' ? "Sove Kontwòl POS" : "Valider le Contrôle"}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* POS Control History Modal */}
+      {posHistoryTarget && (
+        <div 
+          onClick={() => setPosHistoryTarget(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.75)',
+            backdropFilter: 'blur(5px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 10000,
+            padding: '1rem'
+          }}
+        >
+          <div 
+            onClick={e => e.stopPropagation()}
+            style={{
+              background: 'var(--bg-card, #1e293b)',
+              border: '1px solid rgba(148, 163, 184, 0.2)',
+              borderRadius: '16px',
+              maxWidth: '650px',
+              width: '100%',
+              padding: '1.5rem',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.6)',
+              maxHeight: '90vh',
+              overflowY: 'auto'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '10px',
+                  background: 'rgba(56, 189, 248, 0.15)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#38bdf8'
+                }}>
+                  <History size={22} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>
+                    {lang === 'ht' ? "Istorik Kontwòl & Odit POS" : "Historique des Contrôles POS"}
+                  </h3>
+                  <div style={{ fontSize: '0.8rem', opacity: 0.7 }}>
+                    {posHistoryTarget.name} • <span className="mono" style={{ color: '#38bdf8' }}>{posHistoryTarget.posId || 'POS'}</span>
+                  </div>
+                </div>
+              </div>
+              <button 
+                onClick={() => setPosHistoryTarget(null)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: 'var(--text-secondary)'
+                }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {posHistoryLoading ? (
+              <div style={{ textAlign: 'center', padding: '2rem', opacity: 0.7 }}>
+                <RefreshCw size={24} className="spin" style={{ marginBottom: '8px' }} />
+                <div>{lang === 'ht' ? "Ap chaje istorik kontwòl yo..." : "Chargement de l'historique..."}</div>
+              </div>
+            ) : posHistoryList.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '2.5rem 1rem', background: 'rgba(0,0,0,0.2)', borderRadius: '12px' }}>
+                <AlertTriangle size={32} color="#facc15" style={{ marginBottom: '8px' }} />
+                <div style={{ fontWeight: 700, fontSize: '1rem', marginBottom: '4px' }}>
+                  {lang === 'ht' ? "Okenn kontwòl pa anrejistre pou POS sa a" : "Aucun contrôle enregistré"}
+                </div>
+                <div style={{ fontSize: '0.82rem', opacity: 0.7 }}>
+                  {lang === 'ht' ? "Fè premye odit la pou w gen tras ak prèv enspeksyon an." : "Effectuez un premier contrôle pour créer une trace d'audit."}
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {posHistoryList.map((item, idx) => (
+                  <div 
+                    key={item.id || idx}
+                    style={{
+                      background: 'rgba(0,0,0,0.25)',
+                      border: '1px solid rgba(255,255,255,0.08)',
+                      borderRadius: '10px',
+                      padding: '12px 14px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '6px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          padding: '2px 8px',
+                          borderRadius: '4px',
+                          background: item.status === 'conforme' ? 'rgba(34,197,94,0.2)' : item.status === 'observation' ? 'rgba(234,179,8,0.2)' : 'rgba(239,68,68,0.2)',
+                          color: item.status === 'conforme' ? '#4ade80' : item.status === 'observation' ? '#facc15' : '#f87171',
+                          border: `1px solid ${item.status === 'conforme' ? 'rgba(34,197,94,0.4)' : item.status === 'observation' ? 'rgba(234,179,8,0.4)' : 'rgba(239,68,68,0.4)'}`
+                        }}>
+                          {item.status === 'conforme' ? "✅ Conforme" : item.status === 'observation' ? "⚠️ Avec réserve" : "🚨 Anomalie"}
+                        </span>
+                        <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>
+                          {new Date(item.controlled_at).toLocaleDateString()} {new Date(item.controlled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.78rem', opacity: 0.8 }}>
+                        Oditè: <strong style={{ color: '#38bdf8' }}>{item.controlled_by}</strong>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '8px', fontSize: '0.78rem', marginBottom: '6px' }}>
+                      {item.cash_verified !== null && item.cash_verified !== undefined && (
+                        <div>
+                          <span style={{ opacity: 0.7 }}>Lajan kès verifye: </span>
+                          <strong style={{ color: '#4ade80' }}>{currencySymbol} {Number(item.cash_verified).toFixed(2)}</strong>
+                        </div>
+                      )}
+                      {item.device_id_verified && (
+                        <div>
+                          <span style={{ opacity: 0.7 }}>Aparèy verifye: </span>
+                          <span className="mono" style={{ color: '#60a5fa' }}>{item.device_id_verified}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {item.notes && (
+                      <div style={{ fontSize: '0.8rem', background: 'rgba(255,255,255,0.03)', padding: '6px 10px', borderRadius: '6px', borderLeft: '3px solid #38bdf8' }}>
+                        {item.notes}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* POS Device Binding Modal */}
+      {posDeviceTarget && (
+        <div 
+          onClick={() => !posDeviceSubmitting && setPosDeviceTarget(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.75)',
+            backdropFilter: 'blur(5px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 10000,
+            padding: '1rem'
+          }}
+        >
+          <div 
+            onClick={e => e.stopPropagation()}
+            style={{
+              background: 'var(--bg-card, #1e293b)',
+              border: '1px solid rgba(59, 130, 246, 0.3)',
+              borderRadius: '16px',
+              maxWidth: '460px',
+              width: '100%',
+              padding: '1.5rem',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.6)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '10px',
+                  background: 'rgba(59, 130, 246, 0.2)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#60a5fa'
+                }}>
+                  <Smartphone size={22} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>
+                    {lang === 'ht' ? "Lye Aparèy Fizik (Device ID)" : "Lier Appareil Physique"}
+                  </h3>
+                  <div style={{ fontSize: '0.8rem', opacity: 0.7 }}>
+                    {posDeviceTarget.name} • <span className="mono" style={{ color: '#38bdf8' }}>{posDeviceTarget.posId || 'POS'}</span>
+                  </div>
+                </div>
+              </div>
+              <button 
+                onClick={() => setPosDeviceTarget(null)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: 'var(--text-secondary)'
+                }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveDeviceBinding} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '6px' }}>
+                  {lang === 'ht' ? "Nimewo Seri oswa Idantifyan Aparèy (Hardware ID)" : "Numéro de Série / Identifiant Matériel"}
+                </label>
+                <input
+                  type="text"
+                  placeholder="ex: SUNMI-V2-PRO-SN109283"
+                  value={posNewDeviceId}
+                  onChange={e => setPosNewDeviceId(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                    background: 'rgba(0,0,0,0.3)',
+                    border: '1px solid rgba(255,255,255,0.15)',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.9rem',
+                    fontFamily: 'monospace'
+                  }}
+                />
+                <div style={{ fontSize: '0.72rem', opacity: 0.65, marginTop: '4px' }}>
+                  {lang === 'ht' ? "Sa pèmèt garanti sèlman tèminal fizik sa a ki ka konekte sou kont POS sa a." : "Permet de verrouiller ce compte d'agent à ce terminal physique spécifique."}
+                </div>
+              </div>
+
+              {posDeviceErrorMsg && (
+                <div style={{
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  background: 'rgba(239, 68, 68, 0.15)',
+                  border: '1px solid rgba(239, 68, 68, 0.3)',
+                  color: '#f87171',
+                  fontSize: '0.82rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}>
+                  <AlertCircle size={15} />
+                  <span>{posDeviceErrorMsg}</span>
+                </div>
+              )}
+
+              {posDeviceSuccessMsg && (
+                <div style={{
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  background: 'rgba(34, 197, 94, 0.15)',
+                  border: '1px solid rgba(34, 197, 94, 0.3)',
+                  color: '#4ade80',
+                  fontSize: '0.82rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}>
+                  <CheckCircle size={15} />
+                  <span>{posDeviceSuccessMsg}</span>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
+                <button
+                  type="button"
+                  disabled={posDeviceSubmitting}
+                  onClick={() => setPosDeviceTarget(null)}
+                  style={{
+                    padding: '10px 16px',
+                    borderRadius: '8px',
+                    background: 'rgba(255, 255, 255, 0.06)',
+                    border: '1px solid rgba(255, 255, 255, 0.12)',
+                    color: 'var(--text-primary)',
+                    fontWeight: 600,
+                    cursor: 'pointer'
+                  }}
+                >
+                  {lang === 'ht' ? "Anile" : "Annuler"}
+                </button>
+                <button
+                  type="submit"
+                  disabled={posDeviceSubmitting}
+                  style={{
+                    padding: '10px 18px',
+                    borderRadius: '8px',
+                    background: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
+                    border: 'none',
+                    color: '#fff',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  {posDeviceSubmitting ? (
+                    <span>{lang === 'ht' ? "Ap anrejistre..." : "Enregistrement..."}</span>
+                  ) : (
+                    <>
+                      <Smartphone size={16} />
+                      <span>{lang === 'ht' ? "Lye Aparèy la" : "Lier l'Appareil"}</span>
                     </>
                   )}
                 </button>

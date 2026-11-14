@@ -177,6 +177,51 @@ app.post('/api/auth/agents/:id/commission', async (req, res) => {
   }
 });
 
+// POS Management & Audit Control Endpoints
+app.post('/api/pos/control', async (req, res) => {
+  try {
+    const { posId, userId, controlledBy, status, notes, cashVerified, deviceIdVerified, requesterRole } = req.body;
+    if (requesterRole && requesterRole !== 'admin') {
+      return res.status(403).json({ error: 'Sèl Admin Santral ki gen dwa fè kontwòl ak odit POS / Seul l\'Admin peut effectuer le contrôle POS' });
+    }
+    const result = await db.recordPosControl({
+      posId,
+      userId,
+      controlledBy: controlledBy || 'Admin Santral',
+      status,
+      notes,
+      cashVerified,
+      deviceIdVerified
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.get('/api/pos/controls', async (req, res) => {
+  try {
+    const { posId } = req.query;
+    const history = await db.getPosControls(posId);
+    res.json(history);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/pos/device', async (req, res) => {
+  try {
+    const { userId, posId, deviceId, requesterRole } = req.body;
+    if (requesterRole && requesterRole !== 'admin') {
+      return res.status(403).json({ error: 'Sèl Admin Santral ki gen dwa modifye aparèy ki otorize a / Seul l\'Admin peut modifier le dispositif' });
+    }
+    const result = await db.updatePosDevice({ userId, posId, deviceId });
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 // Blocked Numbers & Risk Management Endpoints
 app.get('/api/blocked-numbers', (req, res) => {
   try {

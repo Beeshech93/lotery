@@ -1617,6 +1617,7 @@ class Store {
           SELECT u.id, u.username, u.pin, u.name, u.role, u.pos_id, u.branch_name, 
                  u.country, u.team_name, u.supervisor_id, u.commission_rate, u.moderator_commission_rate,
                  u.enabled, u.last_login, u.created_at,
+                 u.last_controlled_at, u.last_controlled_by, u.control_notes, u.control_status, u.device_fingerprint,
                  s.name as supervisor_name
           FROM loto_users u
           LEFT JOIN loto_users s ON u.supervisor_id = s.id
@@ -1627,6 +1628,15 @@ class Store {
         users = res.rows.map(u => {
           const country = u.country || 'HT';
           const tzInfo = COUNTRY_TIMEZONES[country] || COUNTRY_TIMEZONES.HT;
+          let daysAgo = null;
+          let controlAlert = 'never';
+          if (u.last_controlled_at) {
+            const diffMs = Date.now() - new Date(u.last_controlled_at).getTime();
+            daysAgo = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+            if (daysAgo <= 3) controlAlert = 'ok';
+            else if (daysAgo <= 7) controlAlert = 'warning';
+            else controlAlert = 'overdue';
+          }
           return {
             id: u.id,
             username: u.username,
@@ -1646,7 +1656,14 @@ class Store {
             countryLabel: tzInfo.label,
             enabled: u.enabled,
             lastLogin: u.last_login,
-            createdAt: u.created_at
+            createdAt: u.created_at,
+            lastControlledAt: u.last_controlled_at,
+            lastControlledBy: u.last_controlled_by,
+            controlNotes: u.control_notes,
+            controlStatus: u.control_status || 'conforme',
+            deviceFingerprint: u.device_fingerprint || u.pos_id,
+            lastControlDaysAgo: daysAgo,
+            controlAlert: controlAlert
           };
         });
       } catch (err) {
@@ -1659,6 +1676,15 @@ class Store {
         const country = u.country || 'HT';
         const tzInfo = COUNTRY_TIMEZONES[country] || COUNTRY_TIMEZONES.HT;
         const supervisor = DEFAULT_USERS.find(s => s.id === u.supervisorId);
+        let daysAgo = null;
+        let controlAlert = 'never';
+        if (u.lastControlledAt) {
+          const diffMs = Date.now() - new Date(u.lastControlledAt).getTime();
+          daysAgo = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+          if (daysAgo <= 3) controlAlert = 'ok';
+          else if (daysAgo <= 7) controlAlert = 'warning';
+          else controlAlert = 'overdue';
+        }
         return {
           id: u.id,
           username: u.username,
@@ -1677,6 +1703,13 @@ class Store {
           countryFlag: tzInfo.flag,
           countryLabel: tzInfo.label,
           enabled: u.enabled,
+          lastControlledAt: u.lastControlledAt || null,
+          lastControlledBy: u.lastControlledBy || null,
+          controlNotes: u.controlNotes || null,
+          controlStatus: u.controlStatus || 'conforme',
+          deviceFingerprint: u.deviceFingerprint || u.posId,
+          lastControlDaysAgo: daysAgo,
+          controlAlert: controlAlert,
           createdAt: u.createdAt || new Date().toISOString()
         };
       });
@@ -1869,6 +1902,142 @@ class Store {
     }
 
     throw new Error('Itilizatè pa jwenn / Utilisateur non trouvé');
+  }
+
+  // POS Management & Audit Control Methods
+  async recordPosControl({ posId, userId, controlledBy = 'Administrateur Central', status = 'conforme', notes = '', cashVerified = 0, deviceIdVerified = null }) {
+    const now = new Date().toISOString();
+    const controlId = `ctrl_${Date.now()}_${Math.floor(10 + Math.random() * 89)}`;
+    const cleanStatus = ['conforme', 'observation', 'anomalie'].includes(status) ? status : 'conforme';
+    const numCash = Number(cashVerified || 0);
+
+    let updatedUser = null;
+
+    if (this.pgPool) {
+      try {
+        // 1. Update user record with last control info
+        const userRes = await this.pgPool.query(`
+          UPDATE loto_users 
+          SET 
+            last_controlled_at = NOW(),
+            last_controlled_by = $1,
+            control_notes = $2,
+            control_status = $3,
+            pos_id = COALESCE($4, pos_id),
+            device_fingerprint = COALESCE($4, device_fingerprint)
+          WHERE id = $5 OR username = $5 OR pos_id = $6
+          RETURNING id, username, name, role, pos_id, last_controlled_at, last_controlled_by, control_notes, control_status
+        `, [controlledBy, notes, cleanStatus, deviceIdVerified, userId, posId]);
+
+        if (userRes.rows.length > 0) {
+          updatedUser = userRes.rows[0];
+        }
+
+        // 2. Insert into audit history table
+        await this.pgPool.query(`
+          INSERT INTO loto_pos_controls (id, pos_id, user_id, username, controlled_by, controlled_at, status, notes, cash_verified, device_id_verified)
+          VALUES ($1, $2, $3, $4, $5, NOW(), $6, $7, $8, $9)
+        `, [
+          controlId, 
+          posId || updatedUser?.pos_id || 'POS-GENERIC', 
+          updatedUser?.id || userId || null, 
+          updatedUser?.username || null, 
+          controlledBy, 
+          cleanStatus, 
+          notes, 
+          numCash, 
+          deviceIdVerified
+        ]);
+      } catch (err) {
+        console.error('[POSTGRES] recordPosControl error:', err.message);
+        throw err;
+      }
+    }
+
+    // In-memory fallback
+    const memUser = DEFAULT_USERS.find(u => u.id === userId || u.username === userId || u.posId === posId);
+    if (memUser) {
+      memUser.lastControlledAt = now;
+      memUser.lastControlledBy = controlledBy;
+      memUser.controlNotes = notes;
+      memUser.controlStatus = cleanStatus;
+      if (deviceIdVerified) {
+        memUser.posId = deviceIdVerified;
+        memUser.deviceFingerprint = deviceIdVerified;
+      }
+      updatedUser = memUser;
+    }
+
+    return {
+      success: true,
+      controlId,
+      posId: posId || updatedUser?.pos_id,
+      controlledAt: now,
+      controlledBy,
+      status: cleanStatus,
+      notes,
+      cashVerified: numCash,
+      deviceIdVerified,
+      user: updatedUser
+    };
+  }
+
+  async getPosControls(posId = null) {
+    if (this.pgPool) {
+      try {
+        let query = `SELECT * FROM loto_pos_controls ORDER BY controlled_at DESC LIMIT 100`;
+        let params = [];
+        if (posId) {
+          query = `SELECT * FROM loto_pos_controls WHERE pos_id = $1 ORDER BY controlled_at DESC LIMIT 50`;
+          params = [posId];
+        }
+        const res = await this.pgPool.query(query, params);
+        return res.rows.map(r => ({
+          id: r.id,
+          posId: r.pos_id,
+          userId: r.user_id,
+          username: r.username,
+          controlledBy: r.controlled_by,
+          controlledAt: r.controlled_at,
+          status: r.status,
+          notes: r.notes,
+          cashVerified: Number(r.cash_verified || 0),
+          deviceIdVerified: r.device_id_verified
+        }));
+      } catch (err) {
+        console.error('[POSTGRES] getPosControls error:', err.message);
+      }
+    }
+    return [];
+  }
+
+  async updatePosDevice({ userId, posId, deviceId }) {
+    const cleanDevice = String(deviceId || '').trim();
+    if (!cleanDevice) throw new Error('ID aparèy la pa ka vid / L\'ID de l\'appareil ne peut pas être vide');
+
+    if (this.pgPool) {
+      try {
+        const res = await this.pgPool.query(`
+          UPDATE loto_users 
+          SET pos_id = $1, device_fingerprint = $1 
+          WHERE id = $2 OR username = $2 OR pos_id = $3
+          RETURNING id, username, name, pos_id
+        `, [cleanDevice, userId, posId]);
+        if (res.rows.length === 0) throw new Error('POS oswa itilizatè pa jwenn');
+        return { success: true, user: res.rows[0] };
+      } catch (err) {
+        console.error('[POSTGRES] updatePosDevice error:', err.message);
+        throw err;
+      }
+    }
+
+    const u = DEFAULT_USERS.find(x => x.id === userId || x.username === userId || x.posId === posId);
+    if (u) {
+      u.posId = cleanDevice;
+      u.deviceFingerprint = cleanDevice;
+      return { success: true, user: u };
+    }
+    throw new Error('POS pa jwenn');
   }
 
   getBlockedNumbers() {

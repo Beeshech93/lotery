@@ -151,9 +151,31 @@ export async function runMigration() {
       await client.query(`ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS supervisor_id VARCHAR(50)`);
       await client.query(`ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS commission_rate NUMERIC(5,2) DEFAULT 8.00`);
       await client.query(`ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS moderator_commission_rate NUMERIC(5,2) DEFAULT 2.00`);
+      await client.query(`ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS last_controlled_at TIMESTAMP WITH TIME ZONE`);
+      await client.query(`ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS last_controlled_by VARCHAR(100)`);
+      await client.query(`ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS control_notes TEXT`);
+      await client.query(`ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS control_status VARCHAR(50) DEFAULT 'conforme'`);
+      await client.query(`ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS device_fingerprint VARCHAR(255)`);
       await client.query(`ALTER TABLE loto_tickets ADD COLUMN IF NOT EXISTS seller_name VARCHAR(255)`);
       await client.query(`ALTER TABLE loto_tickets ADD COLUMN IF NOT EXISTS signature VARCHAR(255)`);
-      console.log('[MIGRATION] country, team_name, supervisor_id, commission rates, and ticket security signature ensured.');
+
+      // POS Audit & Control History Table
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS loto_pos_controls (
+          id VARCHAR(100) PRIMARY KEY,
+          pos_id VARCHAR(100) NOT NULL,
+          user_id VARCHAR(50),
+          username VARCHAR(100),
+          controlled_by VARCHAR(100) NOT NULL,
+          controlled_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+          status VARCHAR(50) DEFAULT 'conforme',
+          notes TEXT,
+          cash_verified NUMERIC DEFAULT 0,
+          device_id_verified VARCHAR(255)
+        );
+        CREATE INDEX IF NOT EXISTS idx_pos_controls_pos ON loto_pos_controls(pos_id, controlled_at DESC);
+      `);
+      console.log('[MIGRATION] country, team_name, supervisor_id, commission rates, pos control columns and loto_pos_controls table ensured.');
     } catch (e) {
       console.warn('[MIGRATION] Column alter warning:', e.message);
     }
