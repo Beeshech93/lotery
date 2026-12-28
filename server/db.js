@@ -66,10 +66,7 @@ export function getLocalDrawDate(timeZone = 'America/New_York', date = new Date(
 }
 
 const DEFAULT_USERS = [
-  { id: 'usr_admin', username: 'admin', pin: '5090', password: 'admin509', name: 'Administrateur Central LOTO509', role: 'admin', posId: 'POS-ADMIN-00', branchName: 'Direksyon Jeneral LOTO509', country: 'HT', teamName: 'Direksyon Santral', supervisorId: null, enabled: true, commissionRate: 8.0, moderatorCommissionRate: 2.0 },
-  { id: 'usr_mod_01', username: 'mod1', pin: '4040', password: 'mod509', name: 'Alain Dessalines (Lidè Ekip Nò)', role: 'moderator', posId: 'POS-MOD-01', branchName: 'Ekip Nò & Dèlma', country: 'HT', teamName: 'Ekip Nò', supervisorId: 'usr_admin', enabled: true, commissionRate: 8.0, moderatorCommissionRate: 2.0 },
-  { id: 'usr_agent_01', username: 'agent1', pin: '1234', password: '1234', name: 'Jean-Baptiste Pierre (Petyonvil)', role: 'agent', posId: 'POS-SUNMI-01', branchName: 'Santral Petyonvil / Pétion-Ville', country: 'HT', teamName: 'Ekip Santral', supervisorId: 'usr_admin', enabled: true, commissionRate: 8.0, moderatorCommissionRate: 2.0 },
-  { id: 'usr_agent_02', username: 'agent2', pin: '5678', password: '5678', name: 'Marie-Claire Joseph (Dèlma)', role: 'agent', posId: 'POS-SUNMI-02', branchName: 'Sikisal Dèlma 33 / Delmas', country: 'HT', teamName: 'Ekip Nò', supervisorId: 'usr_mod_01', enabled: true, commissionRate: 8.0, moderatorCommissionRate: 2.0 }
+  { id: 'usr_admin', username: 'admin', pin: '5090', password: 'admin509', name: 'Administrateur Central LOTO509', role: 'admin', posId: 'POS-ADMIN-00', branchName: 'Direksyon Jeneral LOTO509', country: 'HT', teamName: 'Direksyon Santral', supervisorId: null, enabled: true, commissionRate: 8.0, moderatorCommissionRate: 2.0 }
 ];
 
 // Ensure local data folder exists as backup/cache

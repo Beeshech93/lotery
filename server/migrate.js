@@ -288,12 +288,9 @@ export async function runMigration() {
         }
       }
 
-      // Seed/sync default users (admin, moderator, agents)
+      // Seed initial Admin user only (production clean)
       const defaultUsers = [
-        { id: 'usr_admin', username: 'admin', pin: '5090', password: 'admin509', name: 'Administrateur Central LOTO509', role: 'admin', pos_id: 'POS-ADMIN-00', branch_name: 'Direksyon Jeneral LOTO509', country: 'HT', team_name: 'Direksyon Santral', supervisor_id: null },
-        { id: 'usr_mod_01', username: 'mod1', pin: '4040', password: 'mod509', name: 'Alain Dessalines (Lidè Ekip Nò)', role: 'moderator', pos_id: 'POS-MOD-01', branch_name: 'Ekip Nò & Dèlma', country: 'HT', team_name: 'Ekip Nò', supervisor_id: 'usr_admin' },
-        { id: 'usr_agent_01', username: 'agent1', pin: '1234', password: '1234', name: 'Jean-Baptiste Pierre (Petyonvil)', role: 'agent', pos_id: 'POS-SUNMI-01', branch_name: 'Santral Petyonvil / Pétion-Ville', country: 'HT', team_name: 'Ekip Santral', supervisor_id: 'usr_admin' },
-        { id: 'usr_agent_02', username: 'agent2', pin: '5678', password: '5678', name: 'Marie-Claire Joseph (Dèlma)', role: 'agent', pos_id: 'POS-SUNMI-02', branch_name: 'Sikisal Dèlma 33 / Delmas', country: 'HT', team_name: 'Ekip Nò', supervisor_id: 'usr_mod_01' }
+        { id: 'usr_admin', username: 'admin', pin: '5090', password: 'admin509', name: 'Administrateur Central LOTO509', role: 'admin', pos_id: 'POS-ADMIN-00', branch_name: 'Direksyon Jeneral LOTO509', country: 'HT', team_name: 'Direksyon Santral', supervisor_id: null }
       ];
 
       for (const u of defaultUsers) {
@@ -312,12 +309,9 @@ export async function runMigration() {
 
       console.log('[MIGRATION] Seeding and team structure completed.');
     } else {
-      console.log('[MIGRATION] Database already contains records. Ensuring users table and team roles are seeded...');
+      console.log('[MIGRATION] Database already contains records. Ensuring Admin account exists...');
       const defaultUsers = [
-        { id: 'usr_admin', username: 'admin', pin: '5090', password: 'admin509', name: 'Administrateur Central LOTO509', role: 'admin', pos_id: 'POS-ADMIN-00', branch_name: 'Direksyon Jeneral LOTO509', country: 'HT', team_name: 'Direksyon Santral', supervisor_id: null },
-        { id: 'usr_mod_01', username: 'mod1', pin: '4040', password: 'mod509', name: 'Alain Dessalines (Lidè Ekip Nò)', role: 'moderator', pos_id: 'POS-MOD-01', branch_name: 'Ekip Nò & Dèlma', country: 'HT', team_name: 'Ekip Nò', supervisor_id: 'usr_admin' },
-        { id: 'usr_agent_01', username: 'agent1', pin: '1234', password: '1234', name: 'Jean-Baptiste Pierre (Petyonvil)', role: 'agent', pos_id: 'POS-SUNMI-01', branch_name: 'Santral Petyonvil / Pétion-Ville', country: 'HT', team_name: 'Ekip Santral', supervisor_id: 'usr_admin' },
-        { id: 'usr_agent_02', username: 'agent2', pin: '5678', password: '5678', name: 'Marie-Claire Joseph (Dèlma)', role: 'agent', pos_id: 'POS-SUNMI-02', branch_name: 'Sikisal Dèlma 33 / Delmas', country: 'HT', team_name: 'Ekip Nò', supervisor_id: 'usr_mod_01' }
+        { id: 'usr_admin', username: 'admin', pin: '5090', password: 'admin509', name: 'Administrateur Central LOTO509', role: 'admin', pos_id: 'POS-ADMIN-00', branch_name: 'Direksyon Jeneral LOTO509', country: 'HT', team_name: 'Direksyon Santral', supervisor_id: null }
       ];
 
       for (const u of defaultUsers) {

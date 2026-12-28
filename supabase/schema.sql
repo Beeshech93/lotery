@@ -190,8 +190,5 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO loto_users (id, username, pin, password, name, role, pos_id, branch_name, country, team_name, supervisor_id, enabled)
 VALUES
-  ('usr_admin', 'admin', '5090', 'admin509', 'Administrateur Central LOTO509', 'admin', 'POS-ADMIN-00', 'Direksyon Jeneral LOTO509', 'HT', 'Direksyon Santral', NULL, true),
-  ('usr_mod_01', 'mod1', '4040', 'mod509', 'Alain Dessalines (Lidè Ekip Nò)', 'moderator', 'POS-MOD-01', 'Ekip Nò & Dèlma', 'HT', 'Ekip Nò', 'usr_admin', true),
-  ('usr_agent_01', 'agent1', '1234', '1234', 'Jean-Baptiste Pierre (Petyonvil)', 'agent', 'POS-SUNMI-01', 'Santral Petyonvil / Pétion-Ville', 'HT', 'Ekip Santral', 'usr_admin', true),
-  ('usr_agent_02', 'agent2', '5678', '5678', 'Marie-Claire Joseph (Dèlma)', 'agent', 'POS-SUNMI-02', 'Sikisal Dèlma 33 / Delmas', 'HT', 'Ekip Nò', 'usr_mod_01', true)
+  ('usr_admin', 'admin', '5090', 'admin509', 'Administrateur Central LOTO509', 'admin', 'POS-ADMIN-00', 'Direksyon Jeneral LOTO509', 'HT', 'Direksyon Santral', NULL, true)
 ON CONFLICT (username) DO NOTHING;

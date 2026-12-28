@@ -393,67 +393,6 @@ export default function LoginScreen({ lang, t, theme, config, onToggleTheme, onT
             </form>
           )}
 
-          {/* Quick Demo Accounts Helper */}
-          <div className="login-demo-helper" style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid rgba(255,255,255,0.08)', textAlign: 'center' }}>
-            <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', opacity: 0.6, display: 'block', marginBottom: '0.5rem' }}>
-              {t.demoCredentials || "Kont Demo pou Tès :"}
-            </span>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', justifyContent: 'center' }}>
-              <button
-                type="button"
-                className="demo-chip"
-                style={{ padding: '0.35rem 0.65rem', borderRadius: '6px', background: 'rgba(234, 179, 8, 0.15)', border: '1px solid rgba(234, 179, 8, 0.3)', color: '#facc15', fontSize: '0.75rem', cursor: 'pointer' }}
-                onClick={() => {
-                  sounds.tap();
-                  setAuthMode('agent');
-                  setPin('5090');
-                  setError(null);
-                }}
-              >
-                👑 Admin (5090)
-              </button>
-              <button
-                type="button"
-                className="demo-chip"
-                style={{ padding: '0.35rem 0.65rem', borderRadius: '6px', background: 'rgba(59, 130, 246, 0.15)', border: '1px solid rgba(59, 130, 246, 0.3)', color: '#60a5fa', fontSize: '0.75rem', cursor: 'pointer' }}
-                onClick={() => {
-                  sounds.tap();
-                  setAuthMode('agent');
-                  setPin('4040');
-                  setError(null);
-                }}
-              >
-                🛡️ Lidè Ekip / Mod (4040)
-              </button>
-              <button
-                type="button"
-                className="demo-chip"
-                style={{ padding: '0.35rem 0.65rem', borderRadius: '6px', background: 'rgba(34, 197, 94, 0.15)', border: '1px solid rgba(34, 197, 94, 0.3)', color: '#4ade80', fontSize: '0.75rem', cursor: 'pointer' }}
-                onClick={() => {
-                  sounds.tap();
-                  setAuthMode('agent');
-                  setPin('1234');
-                  setError(null);
-                }}
-              >
-                👤 Vandè 1 (1234)
-              </button>
-              <button
-                type="button"
-                className="demo-chip"
-                style={{ padding: '0.35rem 0.65rem', borderRadius: '6px', background: 'rgba(34, 197, 94, 0.15)', border: '1px solid rgba(34, 197, 94, 0.3)', color: '#4ade80', fontSize: '0.75rem', cursor: 'pointer' }}
-                onClick={() => {
-                  sounds.tap();
-                  setAuthMode('agent');
-                  setPin('5678');
-                  setError(null);
-                }}
-              >
-                👤 Vandè 2 (5678)
-              </button>
-            </div>
-          </div>
-
           {/* Registered Device / Terminal POS ID Banner */}
           <div style={{
             marginTop: '1.25rem',
