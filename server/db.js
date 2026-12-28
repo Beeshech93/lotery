@@ -1772,8 +1772,12 @@ class Store {
             }
           }
 
-          // Check device / POS ID binding if user is an agent/moderator with assigned pos_id
-          if (user.role !== 'admin' && user.pos_id) {
+          // Allow the FIRST access (when no IP has been registered yet) so the device IP & fingerprint can be captured.
+          // Enforce device / POS ID binding on all subsequent logins.
+          const isFirstAccess = !user.first_ip;
+          const cleanDevice = deviceId ? String(deviceId).trim().slice(0, 255) : null;
+
+          if (!isFirstAccess && user.role !== 'admin' && user.pos_id) {
             const allowedDevices = String(user.pos_id)
               .split(',')
               .map(d => d.trim().toLowerCase())
@@ -1793,9 +1797,11 @@ class Store {
             SET last_login = NOW(),
                 last_ip = COALESCE($2, last_ip),
                 first_ip = COALESCE(first_ip, $2),
-                first_seen_at = COALESCE(first_seen_at, CASE WHEN $2 IS NOT NULL THEN NOW() ELSE NULL END)
+                first_seen_at = COALESCE(first_seen_at, CASE WHEN $2 IS NOT NULL THEN NOW() ELSE NULL END),
+                device_fingerprint = COALESCE(device_fingerprint, $3),
+                pos_id = COALESCE(NULLIF(pos_id, ''), $3)
             WHERE id = $1
-          `, [user.id, cleanIp]).catch(() => {});
+          `, [user.id, cleanIp, cleanDevice]).catch(() => {});
 
           const country = user.country || 'HT';
           const tzInfo = COUNTRY_TIMEZONES[country] || COUNTRY_TIMEZONES.HT;
