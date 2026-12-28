@@ -1,0 +1,65 @@
+{
+  "name": "LOTO509 POS — New York • Florida • Georgia",
+  "short_name": "LOTO509",
+  "description": "Sistèm Bòlèt POS pwofesyonèl pou New York, Florida ak Georgia. Enstalab sou telefòn, tablèt, PC ak tèminal POS.",
+  "id": "/",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
+  "orientation": "any",
+  "background_color": "#020617",
+  "theme_color": "#0f172a",
+  "lang": "ht",
+  "dir": "ltr",
+  "categories": ["business", "finance", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Vant POS",
+      "short_name": "POS",
+      "description": "Louvri tèminal vant lan dirèkteman",
+      "url": "/?tab=pos",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Verifye Tikè",
+      "short_name": "Verifye",
+      "description": "Tcheke epi peye tikè genyen yo",
+      "url": "/?tab=verify",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Rapò Jounen",
+      "short_name": "Rapò",
+      "description": "Gade rapò vant pou jodi a",
+      "url": "/?tab=reports",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

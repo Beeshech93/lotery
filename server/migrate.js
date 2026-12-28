@@ -9,12 +9,18 @@ const __dirname = path.dirname(__filename);
 
 dotenv.config({ path: path.join(__dirname, '.env') });
 
-const connectionString = process.env.DATABASE_URL;
+const connectionString = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL || process.env.POSTGRES_URL;
 
 if (!connectionString) {
-  console.error('[MIGRATION] Error: DATABASE_URL not set in .env');
+  console.error('[MIGRATION] Error: DATABASE_URL (or SUPABASE_DB_URL) not set in .env');
   process.exit(1);
 }
+
+const providerLabel = /supabase\.(co|com)/i.test(connectionString)
+  ? 'Supabase PostgreSQL'
+  : /neon\.tech/i.test(connectionString)
+    ? 'Neon PostgreSQL'
+    : 'PostgreSQL';
 
 const pool = new pg.Pool({
   connectionString,
@@ -24,7 +30,7 @@ const pool = new pg.Pool({
 export async function runMigration() {
   const client = await pool.connect();
   try {
-    console.log('[MIGRATION] Connected to Neon PostgreSQL. Creating tables...');
+    console.log(`[MIGRATION] Connected to ${providerLabel}. Creating tables...`);
 
     await client.query(`
       -- Configuration Table
@@ -180,7 +186,7 @@ export async function runMigration() {
       console.warn('[MIGRATION] Column alter warning:', e.message);
     }
 
-    console.log('[MIGRATION] Tables & Indexes created successfully in Neon.');
+    console.log(`[MIGRATION] Tables & Indexes created successfully in ${providerLabel}.`);
 
     // Seed initial data if tables are empty
     const cfgCheck = await client.query('SELECT COUNT(*) FROM loto_config');

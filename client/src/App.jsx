@@ -13,6 +13,7 @@ import SettingsScreen from './components/SettingsScreen';
 import AdminDashboard from './components/AdminDashboard';
 import LoginScreen from './components/LoginScreen';
 import ThermalReceipt from './components/ThermalReceipt';
+import InstallAppBanner from './components/InstallAppBanner';
 
 export default function App() {
   const urlParams = new URLSearchParams(window.location.search);
@@ -210,15 +211,18 @@ export default function App() {
   // If not logged in, present tactile PIN / Admin login screen
   if (!currentUser) {
     return (
-      <LoginScreen 
-        lang={lang}
-        t={t}
-        theme={theme}
-        config={config}
-        onToggleTheme={toggleTheme}
-        onToggleLang={toggleLanguage}
-        onLoginSuccess={handleLoginSuccess}
-      />
+      <>
+        <LoginScreen 
+          lang={lang}
+          t={t}
+          theme={theme}
+          config={config}
+          onToggleTheme={toggleTheme}
+          onToggleLang={toggleLanguage}
+          onLoginSuccess={handleLoginSuccess}
+        />
+        <InstallAppBanner lang={lang} />
+      </>
     );
   }
 
@@ -425,6 +429,9 @@ export default function App() {
           onCancelTicket={handleCancelTicket}
         />
       )}
+
+      {/* Installable PWA Banner (Android / iOS / Desktop / POS) */}
+      <InstallAppBanner lang={lang} />
     </div>
   );
 }

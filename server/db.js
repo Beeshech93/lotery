@@ -223,10 +223,19 @@ class Store {
   }
 
   async initPostgres() {
-    const connectionString = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_PRISMA_URL;
+    const connectionString = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL || process.env.POSTGRES_URL || process.env.POSTGRES_PRISMA_URL;
     if (!connectionString) {
       console.warn('[POSTGRES] No DATABASE_URL found. Running with local fallback store.');
       return;
+    }
+
+    const isSupabase = /supabase\.(co|com)/i.test(connectionString);
+    const providerLabel = isSupabase ? 'Supabase PostgreSQL' : /neon\.tech/i.test(connectionString) ? 'Neon PostgreSQL' : 'PostgreSQL';
+    this.dbProvider = providerLabel;
+    try {
+      this.dbHost = new URL(connectionString).hostname;
+    } catch (e) {
+      this.dbHost = process.env.PGHOST || 'unknown';
     }
 
     try {
@@ -244,7 +253,7 @@ class Store {
       }
 
       const client = await this.pgPool.connect();
-      console.log('[POSTGRES] Connected to Neon PostgreSQL successfully!');
+      console.log(`[POSTGRES] Connected to ${providerLabel} successfully!`);
       this.pgConnected = true;
 
       // Ensure tables exist before syncing
@@ -547,9 +556,9 @@ class Store {
 
     return {
       connected: neonOnline,
-      provider: "Neon PostgreSQL",
-      database: dbInfo.db_name || "neondb",
-      host: process.env.PGHOST || "ep-shiny-band-b7457fiw-pooler.c-13.us-east-1.aws.neon.tech",
+      provider: this.dbProvider || "PostgreSQL",
+      database: dbInfo.db_name || "postgres",
+      host: this.dbHost || process.env.PGHOST || "not-configured",
       serverTime: dbInfo.server_time || new Date().toISOString(),
       ticketsCount: this.data.tickets.length,
       drawsCount: this.data.draws.length,
