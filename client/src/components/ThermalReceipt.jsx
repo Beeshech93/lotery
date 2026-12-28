@@ -71,27 +71,45 @@ export default function ThermalReceipt({ ticket, config, lang, t, onClose, onCan
 
   const buildWhatsAppMessage = () => {
     const playsSummary = ticket.plays.map((p) => {
-      let gName = p.gameType === 'mariage' ? 'Maryaj' : p.gameType === 'loto3' ? 'Loto 3' : p.gameType === 'loto4' ? 'Loto 4' : 'Bòlèt';
-      let numStr = p.gameType === 'mariage' ? `${p.numbers[0]}×${p.numbers[1]}` : p.numbers[0];
-      return `• ${gName}: *${numStr}* = ${p.amount} ${currencySymbol}`;
+      let gName = p.gameType === 'mariage' ? 'Maryaj' : p.gameType === 'loto3' ? 'Loto 3' : p.gameType === 'loto4' ? 'Loto 4' : 'Bolet';
+      let numStr = p.gameType === 'mariage' ? `${p.numbers[0]}x${p.numbers[1]}` : p.numbers[0];
+      return `- ${gName}: *${numStr}* = ${p.amount} ${currencySymbol}`;
     }).join('\n');
 
-    return `🎟️ *${config?.companyName || 'LOTO509'} - TIKÈ OFISYÈL*\n` +
-      `━━━━━━━━━━━━━━━━━━\n` +
-      `🎯 *Tiraj:* ${drawTitle}\n` +
-      `📅 *Dat:* ${ticket.drawDate}\n` +
-      `🔢 *Tikè ID:* \`${ticket.id}\`\n` +
-      `🔑 *Kòd Sekirite:* \`${ticket.securityCode}\`\n` +
-      `📍 *Sikisal:* ${ticket.branchName || config?.branchName}\n` +
-      `📠 *Tèminal:* ${ticket.posId || 'POS-01'}\n` +
-      `👤 *Vandè:* ${ticket.sellerName || ticket.sellerId}\n` +
-      `━━━━━━━━━━━━━━━━━━\n` +
-      `📋 *JWÈT OU YO:*\n${playsSummary}\n` +
-      `━━━━━━━━━━━━━━━━━━\n` +
-      `💰 *TOTAL:* *${ticket.totalAmount} ${currencySymbol}*\n` +
-      `⏰ *Lè:* ${formattedDate} ${formattedTime}\n` +
-      `━━━━━━━━━━━━━━━━━━\n` +
-      `✨ *BON CHANS! MÈSI POU PATISIPASYON OU!*`;
+    return `*${config?.companyName || 'LOTO509'} - TIKE OFISYEL*\n` +
+      `------------------------\n` +
+      `*Tiraj:* ${drawTitle}\n` +
+      `*Dat:* ${ticket.drawDate}\n` +
+      `*Tike ID:* ${ticket.id}\n` +
+      `*Kod Sekirite:* ${ticket.securityCode}\n` +
+      `*Sikisal:* ${ticket.branchName || config?.branchName || ''}\n` +
+      `*Teminal:* ${ticket.posId || 'POS-01'}\n` +
+      `*Vande:* ${ticket.sellerName || ticket.sellerId || ''}\n` +
+      `------------------------\n` +
+      `*JWET OU YO:*\n${playsSummary}\n` +
+      `------------------------\n` +
+      `*TOTAL:* *${ticket.totalAmount} ${currencySymbol}*\n` +
+      `*Le:* ${formattedDate} ${formattedTime}\n` +
+      `------------------------\n` +
+      `*BON CHANS! MESI!*`;
+  };
+
+  const openWhatsAppChat = (fullNumber, msg) => {
+    const encoded = encodeURIComponent(msg);
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    if (isMobile) {
+      // Opens native WhatsApp app directly on mobile/POS
+      const url = fullNumber
+        ? `https://wa.me/${fullNumber}?text=${encoded}`
+        : `https://wa.me/?text=${encoded}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } else {
+      // Opens WhatsApp Web directly without the api.whatsapp.com popup screen
+      const url = fullNumber
+        ? `https://web.whatsapp.com/send?phone=${fullNumber}&text=${encoded}`
+        : `https://wa.me/?text=${encoded}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
   };
 
   const handleSendWhatsAppDirect = (e) => {
@@ -112,7 +130,7 @@ export default function ThermalReceipt({ ticket, config, lang, t, onClose, onCan
       : `${cc}${rawDigits}`;
 
     const msg = buildWhatsAppMessage();
-    window.open(`https://wa.me/${fullNumber}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    openWhatsAppChat(fullNumber, msg);
     setShared(true);
     setTimeout(() => setShared(false), 2500);
   };
@@ -132,10 +150,10 @@ export default function ThermalReceipt({ ticket, config, lang, t, onClose, onCan
         title: `${config?.companyName || 'LOTO509'} - Tikè #${ticket.id}`,
         text: msg
       }).catch(() => {
-        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+        openWhatsAppChat('', msg);
       });
     } else {
-      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+      openWhatsAppChat('', msg);
     }
 
     setShared(true);
