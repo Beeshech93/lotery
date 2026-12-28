@@ -5698,3 +5698,252 @@ body {
   }
 }
 
+/* ==============================================================
+   Single-Page Fit & Zero-Overflow Navbar (All Laptop / Desktop)
+   Ensures Navbar + 6 Draws + Modes + Entry + Cart fit cleanly
+   in ONE screen with zero clipped buttons on the right edge.
+   ============================================================== */
+.pos-app-wrapper {
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+
+.pos-navbar {
+  padding: 0.5rem 1rem !important;
+  gap: 0.65rem !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.navbar-brand {
+  gap: 0.6rem !important;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.brand-subtitle {
+  white-space: nowrap !important;
+  font-size: 0.68rem !important;
+  letter-spacing: 0.04em !important;
+  line-height: 1.15 !important;
+}
+
+.navbar-tabs {
+  display: flex !important;
+  align-items: center !important;
+  gap: 0.2rem !important;
+  padding: 0.25rem !important;
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: center;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.navbar-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.nav-tab-btn {
+  white-space: nowrap !important;
+  padding: 0.48rem 0.72rem !important;
+  font-size: 0.78rem !important;
+  gap: 0.35rem !important;
+  flex-shrink: 0;
+}
+
+.navbar-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 0.4rem !important;
+  flex-shrink: 0;
+}
+
+.user-nav-badge {
+  padding: 0.32rem 0.6rem !important;
+  gap: 0.4rem !important;
+  white-space: nowrap;
+}
+
+.user-nav-name {
+  font-size: 0.76rem !important;
+}
+
+.user-nav-pos {
+  font-size: 0.64rem !important;
+}
+
+.btn-lang-toggle,
+.btn-theme-toggle,
+.btn-logout {
+  white-space: nowrap !important;
+  padding: 0.42rem 0.65rem !important;
+  font-size: 0.76rem !important;
+  flex-shrink: 0;
+}
+
+/* Compact secondary labels so Logout button is NEVER clipped on laptops */
+@media (max-width: 1500px) {
+  .lang-name-pill,
+  .theme-name-pill {
+    display: none !important;
+  }
+
+  .brand-subtitle {
+    display: none !important;
+  }
+
+  .nav-tab-btn {
+    padding: 0.46rem 0.62rem !important;
+    font-size: 0.75rem !important;
+  }
+}
+
+@media (max-width: 1260px) {
+  .user-nav-pos {
+    display: none !important;
+  }
+
+  .nav-tab-btn {
+    padding: 0.42rem 0.52rem !important;
+    font-size: 0.72rem !important;
+  }
+}
+
+/* Main POS single-screen fit on desktop & laptop */
+@media (min-width: 1024px) {
+  .pos-main-content {
+    padding: 0.7rem 1rem !important;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .pos-screen-grid {
+    gap: 0.85rem !important;
+    align-items: start;
+  }
+
+  .pos-input-section {
+    gap: 0.65rem !important;
+  }
+
+  .lottery-draws-container {
+    padding: 0.7rem 0.85rem !important;
+  }
+
+  .section-label {
+    margin-bottom: 0.5rem !important;
+  }
+
+  /* All 6 draws cleanly in ONE compact horizontal row */
+  .draw-cards-grid {
+    display: grid !important;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    gap: 0.5rem !important;
+  }
+
+  .draw-card {
+    padding: 0.55rem 0.6rem !important;
+    min-height: 0 !important;
+    gap: 0.25rem !important;
+  }
+
+  .draw-card-top {
+    margin-bottom: 0.15rem !important;
+  }
+
+  .draw-state-badge {
+    font-size: 0.62rem !important;
+    padding: 0.12rem 0.35rem !important;
+  }
+
+  .draw-status-pill {
+    font-size: 0.58rem !important;
+    padding: 0.12rem 0.35rem !important;
+  }
+
+  .draw-name {
+    font-size: 0.8rem !important;
+    line-height: 1.15 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .draw-time-info {
+    font-size: 0.68rem !important;
+    margin-top: 0 !important;
+  }
+
+  .draw-countdown {
+    font-size: 0.64rem !important;
+    padding: 0.15rem 0.35rem !important;
+    margin-top: 0.2rem !important;
+  }
+
+  .game-modes-nav {
+    gap: 0.5rem !important;
+  }
+
+  .game-mode-tab {
+    padding: 0.55rem 0.7rem !important;
+    font-size: 0.82rem !important;
+  }
+
+  .pos-play-form {
+    padding: 0.8rem 0.95rem !important;
+    gap: 0.65rem !important;
+  }
+
+  .inputs-row {
+    gap: 0.65rem !important;
+    align-items: flex-end !important;
+  }
+
+  .pos-input {
+    height: 46px !important;
+    font-size: 1.25rem !important;
+    padding: 0.45rem 0.75rem !important;
+  }
+
+  .btn-add-play {
+    height: 46px !important;
+    padding: 0 1rem !important;
+    font-size: 0.88rem !important;
+  }
+
+  .quick-amounts-bar {
+    gap: 0.35rem !important;
+    padding-top: 0.25rem !important;
+  }
+
+  .btn-quick-amt {
+    padding: 0.35rem 0.6rem !important;
+    font-size: 0.75rem !important;
+  }
+
+  .pos-cart-section {
+    gap: 0.65rem !important;
+  }
+
+  .cart-card {
+    padding: 0.75rem 0.9rem !important;
+  }
+
+  .brand-logo-badge.logo-img-badge {
+    width: 44px !important;
+    height: 44px !important;
+  }
+}
+
+/* Tablet: balanced 3x2 grid for draws */
+@media (min-width: 641px) and (max-width: 1023px) {
+  .draw-cards-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0.55rem !important;
+  }
+}
+
