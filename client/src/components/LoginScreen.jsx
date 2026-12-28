@@ -1,17 +1,70 @@
 import React, { useState, useEffect } from 'react';
 import { 
   ShieldCheck, Lock, User, KeyRound, ArrowRight, Delete, 
-  AlertCircle, Store, Globe, Sun, Moon, Smartphone, Check, X 
+  AlertCircle, Store, Globe, Sun, Moon, Smartphone, Check, X,
+  UserPlus, Download, Share
 } from 'lucide-react';
 import { sounds } from '../soundEffects';
 
 export default function LoginScreen({ lang, t, theme, config, onToggleTheme, onToggleLang, onLoginSuccess }) {
-  const [authMode, setAuthMode] = useState('agent'); // 'agent' (PIN-pad) or 'admin' (user/pass)
+  const [authMode, setAuthMode] = useState('agent'); // 'agent', 'admin', or 'register'
   const [pin, setPin] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+
+  // Agent Registration state
+  const [regName, setRegName] = useState('');
+  const [regUsername, setRegUsername] = useState('');
+  const [regPin, setRegPin] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [regBranch, setRegBranch] = useState('');
+  const [regCountry, setRegCountry] = useState('HT');
+  const [regSuccess, setRegSuccess] = useState('');
+  const [regLoading, setRegLoading] = useState(false);
+
+  // Mobile Download Instructions Modal
+  const [showMobileGuide, setShowMobileGuide] = useState(false);
+
+  const handleRegisterAgent = async (e) => {
+    e.preventDefault();
+    setError(null);
+    setRegSuccess('');
+    setRegLoading(true);
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: regName,
+          username: regUsername,
+          pin: regPin,
+          password: regPassword,
+          branchName: regBranch,
+          country: regCountry
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erè pandan enskripsyon an');
+      if (sounds.winner) sounds.winner(); else sounds.tap();
+      setRegSuccess(
+        lang === 'ht'
+          ? `✅ Kont "${data.user?.username}" kreye (POS: ${data.user?.posId}). Tann Administratè a aktive l pou w ka kòmanse vann!`
+          : `✅ Compte "${data.user?.username}" créé (POS : ${data.user?.posId}). Attendez l'activation par l'Administrateur pour commencer à vendre !`
+      );
+      setRegName('');
+      setRegUsername('');
+      setRegPin('');
+      setRegPassword('');
+      setRegBranch('');
+    } catch (err) {
+      if (sounds.error) sounds.error();
+      setError(err.message);
+    } finally {
+      setRegLoading(false);
+    }
+  };
 
   // Device / POS Terminal Locking state
   const [deviceId, setDeviceId] = useState(() => {
@@ -106,6 +159,20 @@ export default function LoginScreen({ lang, t, theme, config, onToggleTheme, onT
         </div>
 
         <div className="login-top-actions">
+          <button
+            type="button"
+            className="btn-lang-toggle"
+            onClick={() => { sounds.tap(); setShowMobileGuide(true); }}
+            title={lang === 'ht' ? "Enstriksyon pou enstale sou mobil" : "Instructions d'installation mobile"}
+            style={{
+              background: 'rgba(245, 158, 11, 0.16)',
+              borderColor: 'rgba(250, 204, 21, 0.45)',
+              color: '#fde047'
+            }}
+          >
+            <Download size={16} />
+            <span className="lang-code-bold">{lang === 'ht' ? 'Mobil' : 'App'}</span>
+          </button>
           <button 
             className="btn-lang-toggle" 
             onClick={onToggleLang}
@@ -148,20 +215,47 @@ export default function LoginScreen({ lang, t, theme, config, onToggleTheme, onT
             <button 
               type="button"
               className={`login-tab ${authMode === 'agent' ? 'active' : ''}`}
-              onClick={() => { sounds.tap(); setAuthMode('agent'); setError(null); }}
+              onClick={() => { sounds.tap(); setAuthMode('agent'); setError(null); setRegSuccess(''); }}
             >
-              <Store size={18} />
+              <Store size={17} />
               <span>{t.tabAgent || "Vandè POS"}</span>
             </button>
             <button 
               type="button"
               className={`login-tab ${authMode === 'admin' ? 'active' : ''}`}
-              onClick={() => { sounds.tap(); setAuthMode('admin'); setError(null); }}
+              onClick={() => { sounds.tap(); setAuthMode('admin'); setError(null); setRegSuccess(''); }}
             >
-              <ShieldCheck size={18} />
-              <span>{t.tabAdmin || "Admin Santral"}</span>
+              <ShieldCheck size={17} />
+              <span>{t.tabAdmin || "Admin"}</span>
+            </button>
+            <button 
+              type="button"
+              className={`login-tab ${authMode === 'register' ? 'active' : ''}`}
+              onClick={() => { sounds.tap(); setAuthMode('register'); setError(null); }}
+            >
+              <UserPlus size={17} />
+              <span>{lang === 'ht' ? "Enskri" : "S'inscrire"}</span>
             </button>
           </div>
+
+          {/* Success Banner */}
+          {regSuccess && (
+            <div style={{
+              padding: '10px 12px',
+              borderRadius: '10px',
+              background: 'rgba(34, 197, 94, 0.15)',
+              border: '1px solid rgba(34, 197, 94, 0.35)',
+              color: '#4ade80',
+              fontSize: '0.82rem',
+              marginBottom: '0.85rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}>
+              <Check size={17} />
+              <span>{regSuccess}</span>
+            </div>
+          )}
 
           {/* Error Banner */}
           {error && (
@@ -549,6 +643,259 @@ export default function LoginScreen({ lang, t, theme, config, onToggleTheme, onT
                     {lang === 'ht' ? "Anrejistre Aparèy" : "Enregistrer Appareil"}
                   </button>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* FORM: AGENT REGISTRATION */}
+          {authMode === 'register' && (
+            <form onSubmit={handleRegisterAgent} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.25rem' }}>
+              <div style={{ fontSize: '0.78rem', opacity: 0.8, textAlign: 'center', marginBottom: '0.15rem' }}>
+                {lang === 'ht'
+                  ? "Kreye kont vandè POS ou. Administratè a ap valide epi aktive l."
+                  : "Créez votre compte agent POS. L'Administrateur le validera et l'activera."}
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px', opacity: 0.85 }}>
+                  {lang === 'ht' ? "Non Konplè *" : "Nom Complet *"}
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder={lang === 'ht' ? "eg. Jean-Baptiste Pierre" : "ex. Jean-Baptiste Pierre"}
+                  value={regName}
+                  onChange={e => setRegName(e.target.value)}
+                  className="admin-login-input"
+                  style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'rgba(2,6,23,0.6)', border: '1px solid rgba(148,163,184,0.25)', color: '#f8fafc', fontSize: '0.9rem' }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px', opacity: 0.85 }}>
+                    {lang === 'ht' ? "Itilizatè *" : "Identifiant *"}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="eg. jbpierre"
+                    value={regUsername}
+                    onChange={e => setRegUsername(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ''))}
+                    style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'rgba(2,6,23,0.6)', border: '1px solid rgba(148,163,184,0.25)', color: '#f8fafc', fontSize: '0.9rem' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px', opacity: 0.85 }}>
+                    {lang === 'ht' ? "PIN (4-6 chif) *" : "PIN (4-6 chiffres) *"}
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    placeholder="eg. 2580"
+                    value={regPin}
+                    onChange={e => setRegPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'rgba(2,6,23,0.6)', border: '1px solid rgba(148,163,184,0.25)', color: '#fde047', fontFamily: 'monospace', fontWeight: 700, fontSize: '0.95rem' }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px', opacity: 0.85 }}>
+                    {lang === 'ht' ? "Modpas *" : "Mot de passe *"}
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={4}
+                    placeholder="••••••"
+                    value={regPassword}
+                    onChange={e => setRegPassword(e.target.value)}
+                    style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'rgba(2,6,23,0.6)', border: '1px solid rgba(148,163,184,0.25)', color: '#f8fafc', fontSize: '0.9rem' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px', opacity: 0.85 }}>
+                    {lang === 'ht' ? "Peyi" : "Pays"}
+                  </label>
+                  <select
+                    value={regCountry}
+                    onChange={e => setRegCountry(e.target.value)}
+                    style={{ width: '100%', padding: '10px 10px', borderRadius: '10px', background: 'rgba(2,6,23,0.85)', border: '1px solid rgba(148,163,184,0.25)', color: '#f8fafc', fontSize: '0.88rem' }}
+                  >
+                    <option value="HT">🇭🇹 Haiti</option>
+                    <option value="DO">🇩🇴 Rep. Dominicana</option>
+                    <option value="US">🇺🇸 Estados Unidos</option>
+                    <option value="MX">🇲🇽 México</option>
+                    <option value="BR">🇧🇷 Brasil</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px', opacity: 0.85 }}>
+                  {lang === 'ht' ? "Sikisal / Adrès Pwen Vant" : "Succursale / Adresse"}
+                </label>
+                <input
+                  type="text"
+                  placeholder={lang === 'ht' ? "eg. Dèlma 33 / Petyonvil" : "ex. Delmas 33 / Pétion-Ville"}
+                  value={regBranch}
+                  onChange={e => setRegBranch(e.target.value)}
+                  style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'rgba(2,6,23,0.6)', border: '1px solid rgba(148,163,184,0.25)', color: '#f8fafc', fontSize: '0.9rem' }}
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={regLoading}
+                style={{
+                  marginTop: '0.35rem',
+                  padding: '12px',
+                  borderRadius: '12px',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                  color: '#0f172a',
+                  fontWeight: 900,
+                  fontSize: '0.95rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  boxShadow: '0 8px 20px rgba(245, 158, 11, 0.32)'
+                }}
+              >
+                <UserPlus size={18} />
+                <span>{regLoading ? (lang === 'ht' ? "Ap kreye kont lan..." : "Création...") : (lang === 'ht' ? "Enskri kòm Vandè POS" : "Créer mon compte Agent")}</span>
+              </button>
+            </form>
+          )}
+
+          {/* Mobile Download Instructions Trigger */}
+          <div style={{ marginTop: '1rem', textAlign: 'center' }}>
+            <button
+              type="button"
+              onClick={() => { sounds.tap(); setShowMobileGuide(true); }}
+              style={{
+                background: 'rgba(255, 255, 255, 0.04)',
+                border: '1px solid rgba(250, 204, 21, 0.3)',
+                borderRadius: '999px',
+                padding: '7px 14px',
+                color: '#fde047',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}
+            >
+              <Download size={14} />
+              <span>{lang === 'ht' ? "Kòman pou telechaje sou telefòn (Android / iPhone)" : "Comment installer sur mobile (Android / iPhone)"}</span>
+            </button>
+          </div>
+
+          {/* Mobile Download Instructions Modal */}
+          {showMobileGuide && (
+            <div
+              onClick={() => setShowMobileGuide(false)}
+              style={{
+                position: 'fixed',
+                inset: 0,
+                background: 'rgba(0, 0, 0, 0.78)',
+                backdropFilter: 'blur(6px)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                zIndex: 10001,
+                padding: '1rem'
+              }}
+            >
+              <div
+                onClick={e => e.stopPropagation()}
+                style={{
+                  background: '#0f172a',
+                  border: '1px solid rgba(250, 204, 21, 0.35)',
+                  borderRadius: '18px',
+                  maxWidth: '480px',
+                  width: '100%',
+                  padding: '1.35rem',
+                  color: '#f8fafc',
+                  boxShadow: '0 24px 50px rgba(0, 0, 0, 0.65)',
+                  maxHeight: '90vh',
+                  overflowY: 'auto'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <Smartphone size={22} color="#facc15" />
+                    <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800, color: '#fef08a' }}>
+                      {lang === 'ht' ? "Enstale LOTO509 POS sou Aparèy ou" : "Installer LOTO509 POS sur votre appareil"}
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowMobileGuide(false)}
+                    style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer' }}
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem', fontSize: '0.84rem', lineHeight: 1.45 }}>
+                  {/* Android */}
+                  <div style={{ background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.3)', borderRadius: '12px', padding: '0.85rem' }}>
+                    <div style={{ fontWeight: 800, color: '#34d399', marginBottom: '4px' }}>🤖 Android / Sunmi POS (Chrome)</div>
+                    <ol style={{ margin: 0, paddingLeft: '1.2rem', opacity: 0.92 }}>
+                      <li>{lang === 'ht' ? "Louvri lyen sa a nan navigatè Chrome." : "Ouvrez ce lien dans Chrome."}</li>
+                      <li>{lang === 'ht' ? "Peze meni ⋮ (anwo adwat) oswa bouton « Enstale » anba ekran an." : "Appuyez sur le menu ⋮ (en haut à droite) ou le bouton « Installer »."}</li>
+                      <li>{lang === 'ht' ? "Chwazi « Ajoute sou ekran prensipal / Enstale aplikasyon an »." : "Sélectionnez « Installer l'application » ou « Ajouter à l'écran d'accueil »."}</li>
+                    </ol>
+                  </div>
+
+                  {/* iOS */}
+                  <div style={{ background: 'rgba(56, 189, 248, 0.08)', border: '1px solid rgba(56, 189, 248, 0.3)', borderRadius: '12px', padding: '0.85rem' }}>
+                    <div style={{ fontWeight: 800, color: '#38bdf8', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Share size={15} />
+                      <span>iPhone / iPad (Safari)</span>
+                    </div>
+                    <ol style={{ margin: 0, paddingLeft: '1.2rem', opacity: 0.92 }}>
+                      <li>{lang === 'ht' ? "Louvri sit la nan Safari (pa Chrome)." : "Ouvrez ce lien dans Safari."}</li>
+                      <li>{lang === 'ht' ? "Peze ikòn Pataje a (kare ak flèch anlè) anba ekran an." : "Appuyez sur l'icône Partager (carré avec flèche) en bas."}</li>
+                      <li>{lang === 'ht' ? "Chwazi « Sur l'écran d'accueil / Agregar a inicio » epi peze Ajouter." : "Choisissez « Sur l'écran d'accueil » puis appuyez sur Ajouter."}</li>
+                    </ol>
+                  </div>
+
+                  {/* PC */}
+                  <div style={{ background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.3)', borderRadius: '12px', padding: '0.85rem' }}>
+                    <div style={{ fontWeight: 800, color: '#facc15', marginBottom: '4px' }}>💻 PC / Mac (Chrome o Edge)</div>
+                    <ol style={{ margin: 0, paddingLeft: '1.2rem', opacity: 0.92 }}>
+                      <li>{lang === 'ht' ? "Gade anwo adwat nan ba adrès la epi klike sou ikòn Enstale a (⊕)." : "Cliquez sur l'icône Installer (⊕) dans la barre d'adresse."}</li>
+                      <li>{lang === 'ht' ? "Konfime « Enstale » pou w gen LOTO509 kòm aplikasyon dirèk." : "Confirmez « Installer » pour ouvrir LOTO509 comme une application."}</li>
+                    </ol>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowMobileGuide(false)}
+                  style={{
+                    marginTop: '1rem',
+                    width: '100%',
+                    padding: '10px',
+                    borderRadius: '10px',
+                    border: 'none',
+                    background: 'linear-gradient(135deg, #f59e0b, #d97706)',
+                    color: '#0f172a',
+                    fontWeight: 800,
+                    cursor: 'pointer'
+                  }}
+                >
+                  {lang === 'ht' ? "Konprann, Fèmen" : "Compris, Fermer"}
+                </button>
               </div>
             </div>
           )}

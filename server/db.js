@@ -1985,21 +1985,38 @@ class Store {
     });
   }
 
-  async createAgent({ username, pin, password, name, posId, branchName, role = 'agent', country = 'HT', teamName = null, supervisorId = null, commissionRate = 8.0, moderatorCommissionRate = 2.0 }) {
+  async createAgent({ username, pin, password, name, posId, branchName, role = 'agent', country = 'HT', teamName = null, supervisorId = null, commissionRate = 8.0, moderatorCommissionRate = 2.0, enabled = true }) {
     const id = `usr_${Date.now()}`;
-    const cleanUser = String(username).toLowerCase().trim();
+    const cleanUser = String(username || '').toLowerCase().trim();
+    const cleanPin = String(pin || '').trim();
     const validCountry = COUNTRY_TIMEZONES[country] ? country : 'HT';
     const cleanRole = ['admin', 'moderator', 'agent'].includes(role) ? role : 'agent';
     const effectiveTeam = teamName?.trim() || (cleanRole === 'moderator' ? `Ekip ${name.split(' ')[0]}` : 'Ekip Prensipal');
     const commRate = Number(commissionRate || 8.0);
     const modCommRate = Number(moderatorCommissionRate || 2.0);
+    const isEnabled = enabled !== false;
+
+    if (!cleanUser || !name || !cleanPin) {
+      throw new Error('Tanpri ranpli non, itilizatè ak kòd PIN / Veuillez remplir le nom, identifiant et code PIN');
+    }
 
     if (this.pgPool) {
       try {
+        const dup = await this.pgPool.query(
+          'SELECT id, username, pin FROM loto_users WHERE LOWER(username) = $1 OR pin = $2 LIMIT 1',
+          [cleanUser, cleanPin]
+        );
+        if (dup.rows.length > 0) {
+          if (dup.rows[0].username?.toLowerCase() === cleanUser) {
+            throw new Error('Non itilizatè sa a egziste deja / Cet identifiant existe déjà');
+          }
+          throw new Error('Kòd PIN sa a deja itilize pa yon lòt ajan / Ce code PIN est déjà utilisé');
+        }
+
         await this.pgPool.query(`
-          INSERT INTO loto_users (id, username, pin, password, name, role, pos_id, branch_name, country, team_name, supervisor_id, commission_rate, moderator_commission_rate)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-        `, [id, cleanUser, String(pin), String(password || pin), name, cleanRole, posId, branchName, validCountry, effectiveTeam, supervisorId, commRate, modCommRate]);
+          INSERT INTO loto_users (id, username, pin, password, name, role, pos_id, branch_name, country, team_name, supervisor_id, commission_rate, moderator_commission_rate, enabled)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        `, [id, cleanUser, cleanPin, String(password || cleanPin), name.trim(), cleanRole, posId || `POS-${cleanUser.toUpperCase()}`, branchName || '', validCountry, effectiveTeam, supervisorId, commRate, modCommRate, isEnabled]);
       } catch (err) {
         console.error('[POSTGRES] createAgent error:', err.message);
         throw err;
@@ -2010,11 +2027,11 @@ class Store {
     return { 
       id, 
       username: cleanUser, 
-      pin, 
-      name, 
+      pin: cleanPin, 
+      name: name.trim(), 
       role: cleanRole, 
-      posId, 
-      branchName, 
+      posId: posId || `POS-${cleanUser.toUpperCase()}`, 
+      branchName: branchName || '', 
       country: validCountry, 
       teamName: effectiveTeam,
       supervisorId,
@@ -2023,7 +2040,7 @@ class Store {
       timezone: tzInfo.tz, 
       countryFlag: tzInfo.flag, 
       countryLabel: tzInfo.label, 
-      enabled: true 
+      enabled: isEnabled 
     };
   }
 

@@ -142,6 +142,56 @@ app.post('/api/auth/agents', async (req, res) => {
   }
 });
 
+// Public Agent Self-Registration (pending Admin activation)
+app.post('/api/auth/register', async (req, res) => {
+  try {
+    const { name, username, pin, password, branchName, country } = req.body || {};
+    const cleanName = String(name || '').trim();
+    const cleanUser = String(username || '').toLowerCase().trim().replace(/[^a-z0-9._-]/g, '');
+    const cleanPin = String(pin || '').trim();
+    const cleanPass = String(password || '').trim();
+
+    if (cleanName.length < 2) {
+      return res.status(400).json({ error: 'Non konplè obligatwa / Le nom complet est requis' });
+    }
+    if (cleanUser.length < 3) {
+      return res.status(400).json({ error: 'Itilizatè dwe gen omwen 3 lèt oswa chif / Identifiant min. 3 caractères' });
+    }
+    if (!/^\d{4,6}$/.test(cleanPin)) {
+      return res.status(400).json({ error: 'Kòd PIN dwe gen 4 a 6 chif / Le PIN doit contenir 4 à 6 chiffres' });
+    }
+    if (cleanPass.length < 4) {
+      return res.status(400).json({ error: 'Modpas dwe gen omwen 4 karaktè / Mot de passe min. 4 caractères' });
+    }
+
+    const created = await db.createAgent({
+      name: cleanName,
+      username: cleanUser,
+      pin: cleanPin,
+      password: cleanPass,
+      branchName: String(branchName || '').trim() || 'Nouvo Pwen Vant',
+      country: country || 'HT',
+      posId: `POS-${cleanUser.toUpperCase().slice(0, 12)}`,
+      role: 'agent',
+      enabled: false // Admin must approve/activate before selling
+    });
+
+    res.status(201).json({
+      success: true,
+      pendingApproval: true,
+      user: {
+        id: created.id,
+        name: created.name,
+        username: created.username,
+        posId: created.posId,
+        enabled: false
+      }
+    });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 app.post('/api/auth/agents/:id/toggle', async (req, res) => {
   try {
     const result = await db.toggleAgentStatus(req.params.id);
