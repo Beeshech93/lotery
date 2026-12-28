@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Printer, DollarSign, TrendingUp, AlertTriangle, CheckCircle, RefreshCw } from 'lucide-react';
+import { Printer, DollarSign, TrendingUp, AlertTriangle, CheckCircle, RefreshCw, BarChart3 } from 'lucide-react';
 import { sounds } from '../soundEffects';
+import FinancialPanel from './FinancialPanel';
 
 const getClientLocalDate = () => {
   const d = new Date();
@@ -11,6 +12,7 @@ const getClientLocalDate = () => {
 };
 
 export default function DailyReportScreen({ config, lang, t, currentUser }) {
+  const [viewMode, setViewMode] = useState(() => (currentUser?.role === 'admin' || currentUser?.role === 'moderator' ? 'finance' : 'daily'));
   const [reportDate, setReportDate] = useState(() => getClientLocalDate());
   const [reportData, setReportData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -50,6 +52,54 @@ export default function DailyReportScreen({ config, lang, t, currentUser }) {
 
   return (
     <div className="report-screen-container">
+      {/* Mode Switcher: Complete Financial Panel vs Daily Report */}
+      <div className="no-print" style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.9rem', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={() => { sounds.tap(); setViewMode('finance'); }}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '8px 14px',
+            borderRadius: '10px',
+            border: viewMode === 'finance' ? '1px solid #f59e0b' : '1px solid rgba(148,163,184,0.25)',
+            background: viewMode === 'finance' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(15, 23, 42, 0.65)',
+            color: viewMode === 'finance' ? '#fde047' : '#cbd5e1',
+            fontWeight: 700,
+            fontSize: '0.84rem',
+            cursor: 'pointer'
+          }}
+        >
+          <DollarSign size={16} />
+          <span>{lang === 'fr' ? 'Tableau Financier Complet' : 'Panèl Finansye Konplè'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => { sounds.tap(); setViewMode('daily'); }}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '8px 14px',
+            borderRadius: '10px',
+            border: viewMode === 'daily' ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.25)',
+            background: viewMode === 'daily' ? 'rgba(56, 189, 248, 0.18)' : 'rgba(15, 23, 42, 0.65)',
+            color: viewMode === 'daily' ? '#7dd3fc' : '#cbd5e1',
+            fontWeight: 700,
+            fontSize: '0.84rem',
+            cursor: 'pointer'
+          }}
+        >
+          <BarChart3 size={16} />
+          <span>{lang === 'fr' ? 'Rapport Journalier' : 'Rapò Jounen'}</span>
+        </button>
+      </div>
+
+      {viewMode === 'finance' ? (
+        <FinancialPanel config={config} lang={lang} currentUser={currentUser} />
+      ) : (
+        <>
       {/* Top Filter Bar */}
       <div className="report-top-bar no-print">
         <div>
@@ -288,6 +338,8 @@ export default function DailyReportScreen({ config, lang, t, currentUser }) {
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

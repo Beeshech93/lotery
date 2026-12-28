@@ -485,6 +485,23 @@ app.get('/api/reports/daily', async (req, res) => {
   }
 });
 
+// Complete Financial Summary Report (Date Range)
+app.get('/api/reports/finance', async (req, res) => {
+  try {
+    const { from, to, supervisorId, teamName, sellerId, posId } = req.query;
+    let sellerIds = null;
+    if (sellerId || posId) {
+      sellerIds = [sellerId, posId].filter(Boolean);
+    } else if (supervisorId || teamName) {
+      const agents = await db.getAgents({ supervisorId, teamName });
+      sellerIds = agents.flatMap(a => [a.username, a.posId, a.name]);
+    }
+    res.json(await db.getFinancialSummary({ from, to, sellerId, posId, sellerIds }));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Health check
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', serverTime: new Date().toISOString() });

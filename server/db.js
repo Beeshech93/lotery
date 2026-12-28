@@ -1504,6 +1504,218 @@ class Store {
     };
   }
 
+  async getFinancialSummary({ from, to, sellerId, posId, sellerIds } = {}) {
+    const today = getLocalDrawDate();
+    const endDate = to || today;
+    const startDate = from || endDate;
+
+    let agents = [];
+    try {
+      agents = await this.getAgents();
+    } catch (e) {
+      agents = this.data.users || [];
+    }
+
+    const agentMap = new Map();
+    agents.forEach(a => {
+      if (a.username) agentMap.set(a.username, a);
+      if (a.posId) agentMap.set(a.posId, a);
+      if (a.id) agentMap.set(a.id, a);
+      if (a.name) agentMap.set(a.name, a);
+    });
+
+    let tickets = [];
+    if (this.pgPool && this.pgConnected) {
+      try {
+        const res = await this.pgPool.query(
+          `SELECT * FROM loto_tickets WHERE draw_date >= $1 AND draw_date <= $2 ORDER BY created_at DESC`,
+          [startDate, endDate]
+        );
+        tickets = res.rows.map(r => ({
+          id: r.id,
+          drawId: r.draw_id,
+          drawNameFr: r.draw_name_fr,
+          drawNameHt: r.draw_name_ht,
+          drawDate: r.draw_date,
+          totalAmount: Number(r.total_amount || 0),
+          status: r.status,
+          plays: Array.isArray(r.plays) ? r.plays : (typeof r.plays === 'string' ? JSON.parse(r.plays || '[]') : []),
+          winnings: r.winnings && typeof r.winnings === 'string' ? JSON.parse(r.winnings) : (r.winnings || null),
+          posId: r.pos_id,
+          sellerId: r.seller_id,
+          sellerName: r.seller_name,
+          branchName: r.branch_name,
+          createdAt: r.created_at
+        }));
+      } catch (e) {
+        console.error('[DB] getFinancialSummary PG error:', e.message);
+      }
+    }
+
+    if (!tickets || tickets.length === 0) {
+      tickets = (this.data.tickets || []).filter(t => t.drawDate >= startDate && t.drawDate <= endDate);
+    }
+
+    const allowedSellers = [];
+    if (sellerId) allowedSellers.push(sellerId);
+    if (posId) allowedSellers.push(posId);
+    if (Array.isArray(sellerIds)) allowedSellers.push(...sellerIds);
+    if (allowedSellers.length > 0) {
+      tickets = tickets.filter(t =>
+        allowedSellers.includes(t.sellerId) ||
+        allowedSellers.includes(t.posId) ||
+        allowedSellers.includes(t.sellerName)
+      );
+    }
+
+    let grossSales = 0;
+    let totalCancelled = 0;
+    let totalWinnings = 0;
+    let totalPaidOut = 0;
+    let totalCommissions = 0;
+    let activeTicketsCount = 0;
+    let cancelledCount = 0;
+    let winningTicketsCount = 0;
+    let paidTicketsCount = 0;
+
+    const byDateMap = {};
+    const byDrawMap = {};
+    const byGameMap = { bolette: 0, mariage: 0, loto3: 0, loto4: 0 };
+    const byAgentMap = {};
+
+    tickets.forEach(t => {
+      const amt = Number(t.totalAmount || 0);
+      const day = t.drawDate || today;
+
+      if (!byDateMap[day]) {
+        byDateMap[day] = { date: day, sales: 0, winnings: 0, commissions: 0, netProfit: 0, tickets: 0 };
+      }
+
+      if (t.status === 'cancelled') {
+        totalCancelled += amt;
+        cancelledCount++;
+        return;
+      }
+
+      const matchedAgent = agentMap.get(t.sellerId) || agentMap.get(t.posId) || agentMap.get(t.sellerName);
+      const commRate = matchedAgent ? Number(matchedAgent.commissionRate ?? 8) : 8;
+      const commission = amt * (commRate / 100);
+      const won = Number(t.winnings?.totalWon || 0);
+
+      grossSales += amt;
+      totalCommissions += commission;
+      activeTicketsCount++;
+
+      if (won > 0) {
+        totalWinnings += won;
+        winningTicketsCount++;
+      }
+      if (t.status === 'paid' && won > 0) {
+        totalPaidOut += won;
+        paidTicketsCount++;
+      }
+
+      // Daily breakdown
+      byDateMap[day].sales += amt;
+      byDateMap[day].winnings += won;
+      byDateMap[day].commissions += commission;
+      byDateMap[day].netProfit += (amt - won - commission);
+      byDateMap[day].tickets += 1;
+
+      // By draw
+      const drawKey = t.drawId || 'other';
+      if (!byDrawMap[drawKey]) {
+        byDrawMap[drawKey] = {
+          drawId: drawKey,
+          nameFr: t.drawNameFr || drawKey,
+          nameHt: t.drawNameHt || drawKey,
+          sales: 0,
+          winnings: 0,
+          tickets: 0,
+          netProfit: 0
+        };
+      }
+      byDrawMap[drawKey].sales += amt;
+      byDrawMap[drawKey].winnings += won;
+      byDrawMap[drawKey].tickets += 1;
+      byDrawMap[drawKey].netProfit += (amt - won - commission);
+
+      // By game type
+      (t.plays || []).forEach(p => {
+        const gt = p.gameType || 'bolette';
+        if (byGameMap[gt] !== undefined) {
+          byGameMap[gt] += Number(p.amount || 0);
+        }
+      });
+
+      // By agent / POS
+      const agentKey = matchedAgent?.username || t.sellerId || t.posId || 'unknown';
+      if (!byAgentMap[agentKey]) {
+        byAgentMap[agentKey] = {
+          key: agentKey,
+          name: matchedAgent?.name || t.sellerName || agentKey,
+          username: matchedAgent?.username || t.sellerId || agentKey,
+          posId: matchedAgent?.posId || t.posId || 'N/A',
+          branchName: matchedAgent?.branchName || t.branchName || '',
+          role: matchedAgent?.role || 'agent',
+          commissionRate: commRate,
+          tickets: 0,
+          sales: 0,
+          winnings: 0,
+          paidOut: 0,
+          commission: 0,
+          netToRemit: 0
+        };
+      }
+      byAgentMap[agentKey].tickets += 1;
+      byAgentMap[agentKey].sales += amt;
+      byAgentMap[agentKey].winnings += won;
+      if (t.status === 'paid' && won > 0) byAgentMap[agentKey].paidOut += won;
+      byAgentMap[agentKey].commission += commission;
+      byAgentMap[agentKey].netToRemit += (amt - won - commission);
+    });
+
+    const totalPendingPayout = Math.max(0, totalWinnings - totalPaidOut);
+    const netProfit = grossSales - totalWinnings - totalCommissions;
+    const profitMarginPct = grossSales > 0 ? (netProfit / grossSales) * 100 : 0;
+    const lossRatioPct = grossSales > 0 ? (totalWinnings / grossSales) * 100 : 0;
+    const avgTicketAmount = activeTicketsCount > 0 ? grossSales / activeTicketsCount : 0;
+
+    const totalGameSales = Object.values(byGameMap).reduce((s, v) => s + v, 0);
+    const byGameType = Object.entries(byGameMap).map(([gameType, sales]) => ({
+      gameType,
+      sales,
+      pct: totalGameSales > 0 ? (sales / totalGameSales) * 100 : 0
+    })).sort((a, b) => b.sales - a.sales);
+
+    return {
+      from: startDate,
+      to: endDate,
+      currency: this.data.config.currency,
+      currencySymbol: this.data.config.currencySymbol || '$',
+      kpis: {
+        grossSales,
+        totalCancelled,
+        cancelledCount,
+        totalWinnings,
+        winningTicketsCount,
+        totalPaidOut,
+        paidTicketsCount,
+        totalPendingPayout,
+        totalCommissions,
+        netProfit,
+        profitMarginPct,
+        lossRatioPct,
+        avgTicketAmount,
+        activeTicketsCount
+      },
+      dailyBreakdown: Object.values(byDateMap).sort((a, b) => a.date.localeCompare(b.date)),
+      byDraw: Object.values(byDrawMap).sort((a, b) => b.sales - a.sales),
+      byGameType,
+      byAgent: Object.values(byAgentMap).sort((a, b) => b.sales - a.sales)
+    };
+  }
+
   async authenticateUser({ username, pin, password, deviceId }) {
     if (this.pgPool && this.pgConnected) {
       try {
