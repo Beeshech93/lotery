@@ -15,6 +15,40 @@ try {
 
 const TICKET_HMAC_SECRET = process.env.TICKET_SIGN_SECRET || process.env.JWT_SECRET || 'loto509-tamper-proof-cryptographic-salt-2026-sec';
 
+// Strong password hashing using Node crypto.scrypt + per-user random salt
+export function hashPassword(plain) {
+  const str = String(plain || '');
+  if (!str) return '';
+  if (str.startsWith('scrypt:')) return str;
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(str, salt, 64).toString('hex');
+  return `scrypt:${salt}:${derived}`;
+}
+
+export function verifyPassword(plain, stored) {
+  const input = String(plain || '');
+  const saved = String(stored || '');
+  if (!input || !saved) return false;
+  if (saved.startsWith('scrypt:')) {
+    const parts = saved.split(':');
+    if (parts.length !== 3) return false;
+    const [, salt, hexHash] = parts;
+    try {
+      const derived = crypto.scryptSync(input, salt, 64);
+      const expected = Buffer.from(hexHash, 'hex');
+      if (derived.length !== expected.length) return false;
+      return crypto.timingSafeEqual(derived, expected);
+    } catch (e) {
+      return false;
+    }
+  }
+  // Legacy plaintext compatibility (constant-time compare)
+  const bufA = Buffer.from(input);
+  const bufB = Buffer.from(saved);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 export function generateTicketSignature(ticket) {
   const payload = `${ticket.id}|${ticket.barcode}|${ticket.securityCode}|${ticket.drawId}|${ticket.drawDate}|${Number(ticket.totalAmount)}|${ticket.createdAt}`;
   return crypto.createHmac('sha256', TICKET_HMAC_SECRET).update(payload).digest('hex');
@@ -1711,8 +1745,8 @@ class Store {
           query = 'SELECT * FROM loto_users WHERE pin = $1 AND enabled = true';
           params = [String(pin).trim()];
         } else if (username && password) {
-          query = 'SELECT * FROM loto_users WHERE LOWER(username) = LOWER($1) AND (password = $2 OR pin = $2) AND enabled = true';
-          params = [username.trim(), password.trim()];
+          query = 'SELECT * FROM loto_users WHERE LOWER(username) = LOWER($1) AND enabled = true';
+          params = [username.trim()];
         } else {
           throw new Error('Tanpri mete yon PIN oswa non itilizatè ak modpas');
         }
@@ -1720,6 +1754,20 @@ class Store {
         const res = await this.pgPool.query(query, params);
         if (res.rows.length > 0) {
           const user = res.rows[0];
+
+          // For username/password login, verify scrypt hash (or legacy plaintext) with timingSafeEqual
+          if (!pin && username && password) {
+            const passInput = String(password).trim();
+            const passOk = verifyPassword(passInput, user.password) || verifyPassword(passInput, user.pin);
+            if (!passOk) {
+              throw new Error('Non itilizatè oswa modpas enkòrèk / Identifiants incorrects');
+            }
+            // Auto-upgrade legacy plaintext passwords to salted scrypt hash
+            if (user.password && !String(user.password).startsWith('scrypt:')) {
+              const upgraded = hashPassword(passInput);
+              this.pgPool.query('UPDATE loto_users SET password = $1 WHERE id = $2', [upgraded, user.id]).catch(() => {});
+            }
+          }
 
           // Check device / POS ID binding if user is an agent/moderator with assigned pos_id
           if (user.role !== 'admin' && user.pos_id) {
@@ -1759,7 +1807,7 @@ class Store {
           };
         }
       } catch (err) {
-        if (err.message.includes('Tanpri') || err.message.includes('Aksè Refize')) throw err;
+        if (err.message.includes('Tanpri') || err.message.includes('Aksè Refize') || err.message.includes('enkòrèk')) throw err;
         console.warn('[POSTGRES] Auth query failed, checking fallback:', err.message);
       }
     }
@@ -2006,10 +2054,11 @@ class Store {
           throw new Error('Kòd PIN sa a deja itilize pa yon lòt ajan / Ce code PIN est déjà utilisé');
         }
 
+        const hashedPassword = hashPassword(String(password || cleanPin));
         await this.pgPool.query(`
           INSERT INTO loto_users (id, username, pin, password, name, role, pos_id, branch_name, country, team_name, supervisor_id, commission_rate, moderator_commission_rate, enabled)
           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-        `, [id, cleanUser, cleanPin, String(password || cleanPin), name.trim(), cleanRole, posId || `POS-${cleanUser.toUpperCase()}`, branchName || '', validCountry, effectiveTeam, supervisorId, commRate, modCommRate, isEnabled]);
+        `, [id, cleanUser, cleanPin, hashedPassword, name.trim(), cleanRole, posId || `POS-${cleanUser.toUpperCase()}`, branchName || '', validCountry, effectiveTeam, supervisorId, commRate, modCommRate, isEnabled]);
       } catch (err) {
         console.error('[POSTGRES] createAgent error:', err.message);
         throw err;

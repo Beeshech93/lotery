@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import crypto from 'crypto';
 import dotenv from 'dotenv';
 import { db } from './db.js';
 import { s3, S3_BUCKET, uploadObject, getPresignedViewUrl, checkS3Status } from './s3.js';
@@ -12,8 +13,57 @@ const PORT = process.env.PORT || 4000;
 
 registerS3LocalRoutes(app);
 
-app.use(cors());
+const ALLOWED_ORIGINS = [
+  'https://loto509.com',
+  'https://www.loto509.com',
+  'https://lotery-olive.vercel.app',
+  'http://localhost:5173',
+  'http://localhost:4000',
+  'http://127.0.0.1:5173'
+];
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true); // same-origin / server-to-server / curl
+    if (
+      ALLOWED_ORIGINS.includes(origin) ||
+      /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)
+    ) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
+  credentials: true
+}));
 app.use(express.json({ limit: '1mb' })); // Protect against large body payload attacks
+
+// Signed Session Token helper (HMAC-SHA256, 24h expiry)
+const SESSION_SECRET = process.env.JWT_SECRET || process.env.TICKET_SIGN_SECRET || 'loto509-session-hmac-secret-2026-change-in-env';
+
+function createSessionToken(user) {
+  const payload = Buffer.from(JSON.stringify({
+    sub: user.id,
+    usr: user.username,
+    role: user.role,
+    exp: Date.now() + 24 * 60 * 60 * 1000
+  })).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function pruneSecurityMaps() {
+  const now = Date.now();
+  if (apiRateLimitMap.size > 5000) {
+    for (const [k, v] of apiRateLimitMap.entries()) {
+      if (now - v.windowStart > 120000) apiRateLimitMap.delete(k);
+    }
+  }
+  if (authLockoutMap.size > 5000) {
+    for (const [k, v] of authLockoutMap.entries()) {
+      if (!v.lockedUntil || v.lockedUntil < now) authLockoutMap.delete(k);
+    }
+  }
+}
 
 // Maximum Security HTTP Headers
 app.use((req, res, next) => {
@@ -71,6 +121,7 @@ app.use((req, res, next) => {
     ipRecord.count += 1;
   }
   apiRateLimitMap.set(clientIp, ipRecord);
+  pruneSecurityMaps();
 
   if (ipRecord.count > maxRequests) {
     return res.status(429).json({ error: "Twòp demann sou sèvè a (Rate Limit Exceeded). Tanpri tann kèk segond." });
@@ -116,7 +167,8 @@ app.post('/api/auth/login', async (req, res) => {
     const { username, pin, password, deviceId } = req.body;
     const user = await db.authenticateUser({ username, pin, password, deviceId });
     recordAuthSuccess(identifier);
-    res.json({ success: true, user });
+    const token = createSessionToken(user);
+    res.json({ success: true, user, token });
   } catch (err) {
     recordAuthFailure(identifier);
     res.status(401).json({ error: err.message || "Erè koneksyon / Erreur d'authentification" });
@@ -193,7 +245,8 @@ app.post('/api/auth/setup-admin', async (req, res) => {
       enabled: true
     });
 
-    res.status(201).json({ success: true, user: created });
+    const token = createSessionToken(created);
+    res.status(201).json({ success: true, user: created, token });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
