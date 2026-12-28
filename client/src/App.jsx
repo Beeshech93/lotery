@@ -231,8 +231,22 @@ export default function App() {
       {/* Top Main Navigation Bar */}
       <header className="pos-navbar no-print">
         <div className="navbar-brand">
-          <div className="brand-logo-badge" title="LOTO509">
-            <span className="brand-logo-text">509</span>
+          <div
+            className="brand-logo-badge"
+            title="LOTO509"
+            style={{
+              padding: 0,
+              overflow: 'hidden',
+              background: '#0b1120',
+              border: '1px solid rgba(250, 204, 21, 0.35)',
+              boxShadow: '0 4px 14px rgba(245, 158, 11, 0.22)'
+            }}
+          >
+            <img
+              src="/icons/icon-192.png"
+              alt="LOTO509"
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            />
           </div>
           <div>
             <h1 className="brand-title">{config?.companyName || t.appTitle}</h1>

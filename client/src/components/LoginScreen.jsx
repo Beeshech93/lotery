@@ -99,8 +99,20 @@ export default function LoginScreen({ lang, t, theme, config, onToggleTheme, onT
       {/* Top Header Utilities */}
       <header className="login-top-bar">
         <div className="login-brand-mini">
-          <div className="brand-logo-badge small">
-            <span className="brand-logo-text">509</span>
+          <div
+            className="brand-logo-badge small"
+            style={{
+              padding: 0,
+              overflow: 'hidden',
+              background: '#0b1120',
+              border: '1px solid rgba(250, 204, 21, 0.35)'
+            }}
+          >
+            <img
+              src="/icons/icon-192.png"
+              alt="LOTO509"
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            />
           </div>
           <span className="login-system-tag">LOTO509 POS & BANK</span>
         </div>
@@ -132,8 +144,24 @@ export default function LoginScreen({ lang, t, theme, config, onToggleTheme, onT
         <div className="login-card">
           {/* Brand & Title */}
           <div className="login-card-header">
-            <div className="login-logo-hero">
-              <span className="login-logo-number">509</span>
+            <div
+              className="login-logo-hero"
+              style={{
+                padding: 0,
+                overflow: 'hidden',
+                width: '88px',
+                height: '88px',
+                borderRadius: '22px',
+                background: '#0b1120',
+                border: '1px solid rgba(250, 204, 21, 0.4)',
+                boxShadow: '0 12px 32px rgba(245, 158, 11, 0.28), 0 0 0 1px rgba(255,255,255,0.04)'
+              }}
+            >
+              <img
+                src="/icons/icon-512.png"
+                alt="LOTO509"
+                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+              />
             </div>
             <h1 className="login-title">LOTO509</h1>
             <p className="login-subtitle">

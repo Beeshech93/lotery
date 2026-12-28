@@ -2,15 +2,15 @@
 // Strategy:
 // - Network-first for HTML navigation & API requests (always fresh lottery data)
 // - Cache-first with background update for immutable static assets (icons, JS, CSS)
-const CACHE_NAME = 'loto509-pwa-v1';
+const CACHE_NAME = 'loto509-pwa-v2';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
+  '/icons/favicon-64.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
-  '/icons/apple-touch-icon.png',
-  '/icons/icon.svg'
+  '/icons/apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (event) => {
