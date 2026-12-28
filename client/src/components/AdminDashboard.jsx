@@ -1571,12 +1571,12 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
       {/* Infrastructure & Cloud Storage Status (Admin Only) */}
       {!isModerator && (
         <div className="admin-infra-grid">
-          {/* Neon PostgreSQL Card */}
+          {/* Supabase PostgreSQL Card */}
           <div className="admin-infra-card">
             <div className="infra-card-header">
               <div className="infra-title-wrap">
                 <Database size={20} className="infra-icon db" />
-                <h4>Neon PostgreSQL Database</h4>
+                <h4>{dbStatus?.provider || "Supabase PostgreSQL"}</h4>
               </div>
               <span className={`infra-status-pill ${dbStatus?.connected ? 'green' : 'red'}`}>
                 {dbStatus?.connected ? <CheckCircle size={14} /> : <AlertTriangle size={14} />}
@@ -1586,7 +1586,7 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
             <div className="infra-body">
               <div className="infra-stat-row">
                 <span className="stat-label">Host:</span>
-                <span className="stat-val mono">{dbStatus?.host || "ep-shiny-band-b7457fiw-pooler.c-13.us-east-1.aws.neon.tech"}</span>
+                <span className="stat-val mono">{dbStatus?.host || "kjgxueubungopsspchrx.supabase.co"}</span>
               </div>
               <div className="infra-stat-row">
                 <span className="stat-label">Tables:</span>

@@ -9,18 +9,16 @@ const __dirname = path.dirname(__filename);
 
 dotenv.config({ path: path.join(__dirname, '.env') });
 
-const connectionString = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL || process.env.POSTGRES_URL;
+const connectionString = process.env.SUPABASE_DB_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL;
 
 if (!connectionString) {
-  console.error('[MIGRATION] Error: DATABASE_URL (or SUPABASE_DB_URL) not set in .env');
+  console.error('[MIGRATION] Error: SUPABASE_DB_URL (or DATABASE_URL) not set in .env');
   process.exit(1);
 }
 
 const providerLabel = /supabase\.(co|com)/i.test(connectionString)
   ? 'Supabase PostgreSQL'
-  : /neon\.tech/i.test(connectionString)
-    ? 'Neon PostgreSQL'
-    : 'PostgreSQL';
+  : 'PostgreSQL';
 
 const pool = new pg.Pool({
   connectionString,

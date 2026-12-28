@@ -223,14 +223,14 @@ class Store {
   }
 
   async initPostgres() {
-    const connectionString = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL || process.env.POSTGRES_URL || process.env.POSTGRES_PRISMA_URL;
+    const connectionString = process.env.SUPABASE_DB_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_PRISMA_URL;
     if (!connectionString) {
-      console.warn('[POSTGRES] No DATABASE_URL found. Running with local fallback store.');
+      console.warn('[POSTGRES] No SUPABASE_DB_URL / DATABASE_URL found. Running with local fallback store.');
       return;
     }
 
     const isSupabase = /supabase\.(co|com)/i.test(connectionString);
-    const providerLabel = isSupabase ? 'Supabase PostgreSQL' : /neon\.tech/i.test(connectionString) ? 'Neon PostgreSQL' : 'PostgreSQL';
+    const providerLabel = isSupabase ? 'Supabase PostgreSQL' : 'PostgreSQL';
     this.dbProvider = providerLabel;
     try {
       this.dbHost = new URL(connectionString).hostname;
@@ -556,7 +556,7 @@ class Store {
 
     return {
       connected: neonOnline,
-      provider: this.dbProvider || "PostgreSQL",
+      provider: this.dbProvider || "Supabase PostgreSQL",
       database: dbInfo.db_name || "postgres",
       host: this.dbHost || process.env.PGHOST || "not-configured",
       serverTime: dbInfo.server_time || new Date().toISOString(),

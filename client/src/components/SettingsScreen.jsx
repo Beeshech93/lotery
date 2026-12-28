@@ -113,22 +113,26 @@ export default function SettingsScreen({ config, draws, lang, t, onConfigUpdated
         </div>
       </div>
 
-      {/* Neon Database Live Status */}
+      {/* Supabase Database Live Status */}
       <div className="neon-db-badge-panel">
         <div className="db-badge-left">
           <div className={`db-status-dot ${dbStatus?.connected ? 'online' : 'offline'}`} />
           <Database size={22} className="db-icon" />
           <div>
             <div className="db-title-row">
-              <span className="db-name">{dbStatus?.provider || "Neon PostgreSQL"}</span>
+              <span className="db-name">{dbStatus?.provider || "Supabase PostgreSQL"}</span>
               <span className={`db-status-pill ${dbStatus?.connected ? 'pill-online' : 'pill-offline'}`}>
-                {dbStatus?.connected ? (lang === 'ht' ? 'KONEKTE AK NEON (AWS)' : 'CONNECTÉ À NEON (AWS)') : 'OFFLINE'}
+                {dbStatus?.connected
+                  ? (dbStatus?.provider?.includes('Supabase')
+                      ? (lang === 'ht' ? 'KONEKTE AK SUPABASE' : 'CONNECTÉ À SUPABASE')
+                      : (lang === 'ht' ? 'KONEKTE (POSTGRESQL)' : 'CONNECTÉ (POSTGRESQL)'))
+                  : 'OFFLINE'}
               </span>
             </div>
             <div className="db-meta-row">
-              <span className="mono-text bold-text">{dbStatus?.database || 'neondb'}</span>
+              <span className="mono-text bold-text">{dbStatus?.database || 'postgres'}</span>
               <span>•</span>
-              <span className="mono-text db-host-text">{dbStatus?.host || 'aws.neon.tech'}</span>
+              <span className="mono-text db-host-text">{dbStatus?.host || 'kjgxueubungopsspchrx.supabase.co'}</span>
             </div>
           </div>
         </div>
