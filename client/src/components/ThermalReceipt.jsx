@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Printer, X, Check, Copy, Trash2, Share2, ShieldCheck } from 'lucide-react';
+import { Printer, X, Check, Copy, Trash2, Share2, ShieldCheck, MessageCircle } from 'lucide-react';
 import { sounds } from '../soundEffects';
 
 export default function ThermalReceipt({ ticket, config, lang, t, onClose, onCancelTicket }) {
@@ -8,6 +8,9 @@ export default function ThermalReceipt({ ticket, config, lang, t, onClose, onCan
   const [paperWidth, setPaperWidth] = useState('58mm'); // '58mm' or '80mm'
   const [copied, setCopied] = useState(false);
   const [shared, setShared] = useState(false);
+  const [waCountryCode, setWaCountryCode] = useState(() => localStorage.getItem('loto509_wa_cc') || '509');
+  const [waPhone, setWaPhone] = useState('');
+  const [waError, setWaError] = useState('');
 
   useEffect(() => {
     if (ticket) {
@@ -66,16 +69,14 @@ export default function ThermalReceipt({ ticket, config, lang, t, onClose, onCan
   const currencySymbol = config?.currencySymbol || (config?.currency === 'HTG' ? 'G' : config?.currency === 'MXN' ? 'MX$' : '$');
   const drawTitle = lang === 'ht' ? ticket.drawNameHt : ticket.drawNameFr;
 
-  // Build text receipt for WhatsApp / Sharing
-  const handleShareWhatsApp = () => {
-    sounds.tap();
+  const buildWhatsAppMessage = () => {
     const playsSummary = ticket.plays.map((p) => {
       let gName = p.gameType === 'mariage' ? 'Maryaj' : p.gameType === 'loto3' ? 'Loto 3' : p.gameType === 'loto4' ? 'Loto 4' : 'Bòlèt';
       let numStr = p.gameType === 'mariage' ? `${p.numbers[0]}×${p.numbers[1]}` : p.numbers[0];
       return `• ${gName}: *${numStr}* = ${p.amount} ${currencySymbol}`;
     }).join('\n');
 
-    const msg = `🎟️ *${config?.companyName || 'LOTO509'} - TIKÈ OFISYÈL*\n` +
+    return `🎟️ *${config?.companyName || 'LOTO509'} - TIKÈ OFISYÈL*\n` +
       `━━━━━━━━━━━━━━━━━━\n` +
       `🎯 *Tiraj:* ${drawTitle}\n` +
       `📅 *Dat:* ${ticket.drawDate}\n` +
@@ -87,20 +88,54 @@ export default function ThermalReceipt({ ticket, config, lang, t, onClose, onCan
       `━━━━━━━━━━━━━━━━━━\n` +
       `📋 *JWÈT OU YO:*\n${playsSummary}\n` +
       `━━━━━━━━━━━━━━━━━━\n` +
-      `💰 *TOTAL APWÈSTE:* *${ticket.totalAmount} ${currencySymbol}*\n` +
+      `💰 *TOTAL:* *${ticket.totalAmount} ${currencySymbol}*\n` +
       `⏰ *Lè:* ${formattedDate} ${formattedTime}\n` +
       `━━━━━━━━━━━━━━━━━━\n` +
       `✨ *BON CHANS! MÈSI POU PATISIPASYON OU!*`;
+  };
+
+  const handleSendWhatsAppDirect = (e) => {
+    if (e) e.preventDefault();
+    setWaError('');
+    const rawDigits = String(waPhone || '').replace(/\D/g, '');
+    if (!rawDigits || rawDigits.length < 7) {
+      if (sounds.error) sounds.error();
+      setWaError(lang === 'ht' ? 'Antre yon nimewo WhatsApp valid (omwen 7 chif).' : 'Entrez un numéro WhatsApp valide (min. 7 chiffres).');
+      return;
+    }
+
+    sounds.tap();
+    const cc = String(waCountryCode || '509').replace(/\D/g, '');
+    // Avoid duplicating country code if user already included it
+    const fullNumber = rawDigits.startsWith(cc) && rawDigits.length >= cc.length + 7
+      ? rawDigits
+      : `${cc}${rawDigits}`;
+
+    const msg = buildWhatsAppMessage();
+    window.open(`https://wa.me/${fullNumber}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    setShared(true);
+    setTimeout(() => setShared(false), 2500);
+  };
+
+  // Build text receipt for WhatsApp / Sharing
+  const handleShareWhatsApp = () => {
+    if (String(waPhone || '').replace(/\D/g, '').length >= 7) {
+      handleSendWhatsAppDirect();
+      return;
+    }
+
+    sounds.tap();
+    const msg = buildWhatsAppMessage();
 
     if (navigator.share) {
       navigator.share({
         title: `${config?.companyName || 'LOTO509'} - Tikè #${ticket.id}`,
         text: msg
       }).catch(() => {
-        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
       });
     } else {
-      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
     }
 
     setShared(true);
@@ -294,6 +329,98 @@ export default function ThermalReceipt({ ticket, config, lang, t, onClose, onCan
           {/* Bottom Sawtooth Tear Edge Effect */}
           <div className="receipt-tear-edge bottom"></div>
         </div>
+
+        {/* Direct WhatsApp Send by Phone Number */}
+        <form
+          onSubmit={handleSendWhatsAppDirect}
+          className="no-print"
+          style={{
+            marginTop: '0.65rem',
+            padding: '0.6rem 0.7rem',
+            borderRadius: '10px',
+            background: 'rgba(16, 185, 129, 0.1)',
+            border: '1px solid rgba(16, 185, 129, 0.35)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem', fontWeight: 700, color: '#34d399' }}>
+            <MessageCircle size={14} />
+            <span>{lang === 'ht' ? 'Voye tikè dirèk sou WhatsApp (tape nimewo a)' : 'Envoyer le billet sur WhatsApp (entrez le numéro)'}</span>
+          </div>
+          <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+            <select
+              value={waCountryCode}
+              onChange={(e) => {
+                setWaCountryCode(e.target.value);
+                localStorage.setItem('loto509_wa_cc', e.target.value);
+              }}
+              aria-label="Country code"
+              style={{
+                padding: '7px 6px',
+                borderRadius: '8px',
+                border: '1px solid rgba(148, 163, 184, 0.3)',
+                background: 'rgba(2, 6, 23, 0.85)',
+                color: '#f8fafc',
+                fontSize: '0.8rem',
+                fontWeight: 700,
+                flexShrink: 0
+              }}
+            >
+              <option value="509">🇭🇹 +509</option>
+              <option value="1">🇺🇸/🇩🇴 +1</option>
+              <option value="52">🇲🇽 +52</option>
+              <option value="55">🇧🇷 +55</option>
+              <option value="57">🇨🇴 +57</option>
+              <option value="33">🇫🇷 +33</option>
+              <option value="34">🇪🇸 +34</option>
+            </select>
+            <input
+              type="tel"
+              inputMode="tel"
+              value={waPhone}
+              onChange={(e) => { setWaPhone(e.target.value); setWaError(''); }}
+              placeholder={waCountryCode === '509' ? '3712 3456' : '555 123 4567'}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                padding: '7px 10px',
+                borderRadius: '8px',
+                border: '1px solid rgba(148, 163, 184, 0.3)',
+                background: 'rgba(2, 6, 23, 0.85)',
+                color: '#f8fafc',
+                fontSize: '0.88rem',
+                fontFamily: 'monospace',
+                fontWeight: 700
+              }}
+            />
+            <button
+              type="submit"
+              style={{
+                padding: '7px 12px',
+                borderRadius: '8px',
+                border: 'none',
+                background: 'linear-gradient(135deg, #22c55e, #16a34a)',
+                color: '#ffffff',
+                fontWeight: 800,
+                fontSize: '0.8rem',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                flexShrink: 0,
+                whiteSpace: 'nowrap'
+              }}
+            >
+              <MessageCircle size={14} />
+              <span>{shared ? '✓' : (lang === 'ht' ? 'Voye' : 'Envoyer')}</span>
+            </button>
+          </div>
+          {waError && (
+            <div style={{ fontSize: '0.72rem', color: '#fca5a5', fontWeight: 600 }}>{waError}</div>
+          )}
+        </form>
 
         {/* Modal Bottom Print Actions */}
         <div className="receipt-modal-actions no-print">
