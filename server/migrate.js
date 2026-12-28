@@ -160,6 +160,9 @@ export async function runMigration() {
       await client.query(`ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS control_notes TEXT`);
       await client.query(`ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS control_status VARCHAR(50) DEFAULT 'conforme'`);
       await client.query(`ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS device_fingerprint VARCHAR(255)`);
+      await client.query(`ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS first_ip VARCHAR(100)`);
+      await client.query(`ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS first_seen_at TIMESTAMP WITH TIME ZONE`);
+      await client.query(`ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS last_ip VARCHAR(100)`);
       await client.query(`ALTER TABLE loto_tickets ADD COLUMN IF NOT EXISTS seller_name VARCHAR(255)`);
       await client.query(`ALTER TABLE loto_tickets ADD COLUMN IF NOT EXISTS signature VARCHAR(255)`);
 

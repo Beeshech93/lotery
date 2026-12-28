@@ -153,9 +153,18 @@ app.use((req, res, next) => {
   next();
 });
 
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.length > 0) {
+    return fwd.split(',')[0].trim();
+  }
+  if (req.headers['x-real-ip']) return String(req.headers['x-real-ip']).trim();
+  return String(req.socket?.remoteAddress || '').replace(/^::ffff:/, '').trim() || 'unknown';
+}
+
 // Auth & Agent Management Endpoints
 app.post('/api/auth/login', async (req, res) => {
-  const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown';
+  const clientIp = getClientIp(req);
   const identifier = String(req.body.pin || req.body.username || clientIp).trim().toLowerCase();
   
   const lockError = checkBruteForceLockout(identifier);
@@ -165,7 +174,7 @@ app.post('/api/auth/login', async (req, res) => {
 
   try {
     const { username, pin, password, deviceId } = req.body;
-    const user = await db.authenticateUser({ username, pin, password, deviceId });
+    const user = await db.authenticateUser({ username, pin, password, deviceId, clientIp });
     recordAuthSuccess(identifier);
     const token = createSessionToken(user);
     res.json({ success: true, user, token });
@@ -242,7 +251,8 @@ app.post('/api/auth/setup-admin', async (req, res) => {
       posId: 'POS-ADMIN-01',
       teamName: 'Direksyon Santral',
       role: 'admin',
-      enabled: true
+      enabled: true,
+      clientIp: getClientIp(req)
     });
 
     const token = createSessionToken(created);
@@ -283,7 +293,8 @@ app.post('/api/auth/register', async (req, res) => {
       country: country || 'HT',
       posId: `POS-${cleanUser.toUpperCase().slice(0, 12)}`,
       role: 'agent',
-      enabled: false // Admin must approve/activate before selling
+      enabled: false, // Admin must approve/activate before selling
+      clientIp: getClientIp(req)
     });
 
     res.status(201).json({

@@ -405,6 +405,9 @@ class Store {
         ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS country VARCHAR(5) DEFAULT 'HT';
         ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS team_name VARCHAR(100);
         ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS supervisor_id VARCHAR(50);
+        ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS first_ip VARCHAR(100);
+        ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS first_seen_at TIMESTAMP WITH TIME ZONE;
+        ALTER TABLE loto_users ADD COLUMN IF NOT EXISTS last_ip VARCHAR(100);
         ALTER TABLE loto_tickets ADD COLUMN IF NOT EXISTS seller_name VARCHAR(255);
 
         CREATE INDEX IF NOT EXISTS idx_tickets_draw ON loto_tickets(draw_id, draw_date);
@@ -1735,7 +1738,7 @@ class Store {
     };
   }
 
-  async authenticateUser({ username, pin, password, deviceId }) {
+  async authenticateUser({ username, pin, password, deviceId, clientIp }) {
     if (this.pgPool && this.pgConnected) {
       try {
         let query = '';
@@ -1784,7 +1787,15 @@ class Store {
             }
           }
 
-          await this.pgPool.query('UPDATE loto_users SET last_login = NOW() WHERE id = $1', [user.id]).catch(() => {});
+          const cleanIp = clientIp ? String(clientIp).slice(0, 100) : null;
+          await this.pgPool.query(`
+            UPDATE loto_users
+            SET last_login = NOW(),
+                last_ip = COALESCE($2, last_ip),
+                first_ip = COALESCE(first_ip, $2),
+                first_seen_at = COALESCE(first_seen_at, CASE WHEN $2 IS NOT NULL THEN NOW() ELSE NULL END)
+            WHERE id = $1
+          `, [user.id, cleanIp]).catch(() => {});
 
           const country = user.country || 'HT';
           const tzInfo = COUNTRY_TIMEZONES[country] || COUNTRY_TIMEZONES.HT;
@@ -1802,6 +1813,8 @@ class Store {
             timezone: tzInfo.tz,
             countryFlag: tzInfo.flag,
             countryLabel: tzInfo.label,
+            firstIp: user.first_ip || cleanIp || null,
+            lastIp: cleanIp || user.last_ip || null,
             commissionRate: user.commission_rate != null ? Number(user.commission_rate) : (user.role === 'moderator' ? 2.0 : 8.0),
             moderatorCommissionRate: user.moderator_commission_rate != null ? Number(user.moderator_commission_rate) : 2.0
           };
@@ -1880,6 +1893,7 @@ class Store {
                  u.country, u.team_name, u.supervisor_id, u.commission_rate, u.moderator_commission_rate,
                  u.enabled, u.last_login, u.created_at,
                  u.last_controlled_at, u.last_controlled_by, u.control_notes, u.control_status, u.device_fingerprint,
+                 u.first_ip, u.first_seen_at, u.last_ip,
                  s.name as supervisor_name
           FROM loto_users u
           LEFT JOIN loto_users s ON u.supervisor_id = s.id
@@ -1924,6 +1938,9 @@ class Store {
             controlNotes: u.control_notes,
             controlStatus: u.control_status || 'conforme',
             deviceFingerprint: u.device_fingerprint || u.pos_id,
+            firstIp: u.first_ip || null,
+            firstSeenAt: u.first_seen_at || null,
+            lastIp: u.last_ip || null,
             lastControlDaysAgo: daysAgo,
             controlAlert: controlAlert
           };
@@ -2026,7 +2043,7 @@ class Store {
     });
   }
 
-  async createAgent({ username, pin, password, name, posId, branchName, role = 'agent', country = 'HT', teamName = null, supervisorId = null, commissionRate = 8.0, moderatorCommissionRate = 2.0, enabled = true }) {
+  async createAgent({ username, pin, password, name, posId, branchName, role = 'agent', country = 'HT', teamName = null, supervisorId = null, commissionRate = 8.0, moderatorCommissionRate = 2.0, enabled = true, clientIp = null }) {
     const id = `usr_${Date.now()}`;
     const cleanUser = String(username || '').toLowerCase().trim();
     const cleanPin = String(pin || '').trim();
@@ -2055,10 +2072,11 @@ class Store {
         }
 
         const hashedPassword = hashPassword(String(password || cleanPin));
+        const cleanIp = clientIp ? String(clientIp).slice(0, 100) : null;
         await this.pgPool.query(`
-          INSERT INTO loto_users (id, username, pin, password, name, role, pos_id, branch_name, country, team_name, supervisor_id, commission_rate, moderator_commission_rate, enabled)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-        `, [id, cleanUser, cleanPin, hashedPassword, name.trim(), cleanRole, posId || `POS-${cleanUser.toUpperCase()}`, branchName || '', validCountry, effectiveTeam, supervisorId, commRate, modCommRate, isEnabled]);
+          INSERT INTO loto_users (id, username, pin, password, name, role, pos_id, branch_name, country, team_name, supervisor_id, commission_rate, moderator_commission_rate, enabled, first_ip, first_seen_at, last_ip)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, CASE WHEN $15 IS NOT NULL THEN NOW() ELSE NULL END, $15)
+        `, [id, cleanUser, cleanPin, hashedPassword, name.trim(), cleanRole, posId || `POS-${cleanUser.toUpperCase()}`, branchName || '', validCountry, effectiveTeam, supervisorId, commRate, modCommRate, isEnabled, cleanIp]);
       } catch (err) {
         console.error('[POSTGRES] createAgent error:', err.message);
         throw err;

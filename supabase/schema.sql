@@ -110,6 +110,9 @@ CREATE TABLE IF NOT EXISTS loto_users (
   control_notes TEXT,
   control_status VARCHAR(50) DEFAULT 'conforme',
   device_fingerprint VARCHAR(255),
+  first_ip VARCHAR(100),
+  first_seen_at TIMESTAMP WITH TIME ZONE,
+  last_ip VARCHAR(100),
   enabled BOOLEAN DEFAULT true,
   last_login TIMESTAMP WITH TIME ZONE,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()

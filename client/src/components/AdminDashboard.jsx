@@ -1064,6 +1064,15 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
                     <td>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
                         <span className="badge-pos-id">{a.posId}</span>
+                        {a.firstIp && (
+                          <span
+                            className="mono"
+                            style={{ fontSize: '10px', color: '#38bdf8', opacity: 0.9 }}
+                            title={a.lastIp && a.lastIp !== a.firstIp ? `1er IP: ${a.firstIp} | Dènye IP: ${a.lastIp}` : `1er IP anrejistre: ${a.firstIp}`}
+                          >
+                            IP: {a.firstIp}
+                          </span>
+                        )}
                         {!isModerator && (
                           <button
                             type="button"
