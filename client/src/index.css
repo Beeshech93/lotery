@@ -5947,3 +5947,83 @@ body {
   }
 }
 
+/* ==============================================================
+   Admin Dashboard Full-Width Single-Page Fit (Zero Clipping)
+   Stacks Agents table at 100% width and turns Draw Overrides
+   into a compact horizontal grid below it so nothing is cut off.
+   ============================================================== */
+.admin-dashboard-container {
+  max-width: 100% !important;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+.admin-kpi-grid {
+  gap: 0.7rem !important;
+  margin-bottom: 0.85rem !important;
+}
+
+.admin-kpi-card {
+  padding: 0.85rem 1rem !important;
+}
+
+.admin-sections-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 0.9rem !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  box-sizing: border-box;
+}
+
+.admin-sections-grid > *,
+.admin-section-card {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  box-sizing: border-box;
+}
+
+.admin-section-card {
+  padding: 1rem !important;
+  overflow-x: auto;
+}
+
+.admin-section-card table {
+  width: 100% !important;
+  border-collapse: collapse;
+}
+
+.admin-section-card th {
+  white-space: nowrap !important;
+  padding: 0.55rem 0.5rem !important;
+  font-size: 0.7rem !important;
+}
+
+.admin-section-card td {
+  padding: 0.55rem 0.5rem !important;
+  font-size: 0.78rem !important;
+  vertical-align: middle;
+}
+
+/* Compact 6-column row for Draw Overrides (no right-side overflow) */
+.admin-draws-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)) !important;
+  gap: 0.6rem !important;
+  width: 100% !important;
+}
+
+@media (min-width: 1200px) {
+  .admin-draws-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  }
+}
+
+.admin-infra-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)) !important;
+  gap: 0.85rem !important;
+  width: 100% !important;
+}
+
