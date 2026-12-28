@@ -27,6 +27,51 @@ export default function LoginScreen({ lang, t, theme, config, onToggleTheme, onT
   // Mobile Download Instructions Modal
   const [showMobileGuide, setShowMobileGuide] = useState(false);
 
+  // First-Run Real Admin Setup (shown only when 0 admins exist in DB)
+  const [needsAdminSetup, setNeedsAdminSetup] = useState(false);
+  const [setupLoading, setSetupLoading] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/auth/setup-status')
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (data?.needsAdminSetup) {
+          setNeedsAdminSetup(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSetupAdmin = async (e) => {
+    e.preventDefault();
+    setError(null);
+    setSetupLoading(true);
+    try {
+      const res = await fetch('/api/auth/setup-admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: regName,
+          username: regUsername,
+          pin: regPin,
+          password: regPassword,
+          branchName: regBranch || 'Direksyon Jeneral',
+          country: regCountry
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erè pandan kreyasyon Admin la');
+      if (sounds.winner) sounds.winner(); else sounds.tap();
+      setNeedsAdminSetup(false);
+      onLoginSuccess(data.user);
+    } catch (err) {
+      if (sounds.error) sounds.error();
+      setError(err.message);
+    } finally {
+      setSetupLoading(false);
+    }
+  };
+
   const handleRegisterAgent = async (e) => {
     e.preventDefault();
     setError(null);
@@ -210,7 +255,132 @@ export default function LoginScreen({ lang, t, theme, config, onToggleTheme, onT
             </p>
           </div>
 
-          {/* Mode Switcher Tabs */}
+          {/* Mode Switcher Tabs (or First-Run Admin Setup) */}
+          {needsAdminSetup ? (
+            <form onSubmit={handleSetupAdmin} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.25rem' }}>
+              <div style={{
+                padding: '10px 12px',
+                borderRadius: '10px',
+                background: 'rgba(245, 158, 11, 0.14)',
+                border: '1px solid rgba(250, 204, 21, 0.45)',
+                color: '#fef08a',
+                fontSize: '0.8rem',
+                textAlign: 'center',
+                fontWeight: 600
+              }}>
+                👑 {lang === 'ht'
+                  ? 'Baz la vid! Kreye kont Administratè reyèl ou a kounye a.'
+                  : 'Base vide ! Créez votre véritable compte Administrateur maintenant.'}
+              </div>
+
+              {error && (
+                <div className="login-error-alert">
+                  <AlertCircle size={18} />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px', opacity: 0.85 }}>
+                  {lang === 'ht' ? "Non Konplè Admin *" : "Nom Complet Admin *"}
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="eg. Wisly Charles"
+                  value={regName}
+                  onChange={e => setRegName(e.target.value)}
+                  style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'rgba(2,6,23,0.65)', border: '1px solid rgba(250,204,21,0.35)', color: '#f8fafc', fontSize: '0.92rem' }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px', opacity: 0.85 }}>
+                    {lang === 'ht' ? "Itilizatè Admin *" : "Identifiant Admin *"}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="eg. wisly"
+                    value={regUsername}
+                    onChange={e => setRegUsername(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ''))}
+                    style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'rgba(2,6,23,0.65)', border: '1px solid rgba(250,204,21,0.35)', color: '#f8fafc', fontSize: '0.92rem' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px', opacity: 0.85 }}>
+                    {lang === 'ht' ? "PIN Admin (4-6 chif) *" : "PIN Admin (4-6 ch.) *"}
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    placeholder="eg. 4829"
+                    value={regPin}
+                    onChange={e => setRegPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'rgba(2,6,23,0.65)', border: '1px solid rgba(250,204,21,0.35)', color: '#fde047', fontFamily: 'monospace', fontWeight: 700, fontSize: '0.95rem' }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px', opacity: 0.85 }}>
+                    {lang === 'ht' ? "Modpas *" : "Mot de passe *"}
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={4}
+                    placeholder="••••••"
+                    value={regPassword}
+                    onChange={e => setRegPassword(e.target.value)}
+                    style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'rgba(2,6,23,0.65)', border: '1px solid rgba(250,204,21,0.35)', color: '#f8fafc', fontSize: '0.92rem' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px', opacity: 0.85 }}>
+                    {lang === 'ht' ? "Peyi" : "Pays"}
+                  </label>
+                  <select
+                    value={regCountry}
+                    onChange={e => setRegCountry(e.target.value)}
+                    style={{ width: '100%', padding: '10px', borderRadius: '10px', background: 'rgba(2,6,23,0.85)', border: '1px solid rgba(250,204,21,0.35)', color: '#f8fafc', fontSize: '0.88rem' }}
+                  >
+                    <option value="HT">🇭🇹 Haiti</option>
+                    <option value="DO">🇩🇴 Rep. Dominicana</option>
+                    <option value="US">🇺🇸 Estados Unidos</option>
+                    <option value="MX">🇲🇽 México</option>
+                    <option value="BR">🇧🇷 Brasil</option>
+                  </select>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={setupLoading}
+                style={{
+                  marginTop: '0.35rem',
+                  padding: '12px',
+                  borderRadius: '12px',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #facc15 0%, #d97706 100%)',
+                  color: '#0f172a',
+                  fontWeight: 900,
+                  fontSize: '0.95rem',
+                  cursor: 'pointer',
+                  boxShadow: '0 8px 24px rgba(245, 158, 11, 0.35)'
+                }}
+              >
+                {setupLoading
+                  ? (lang === 'ht' ? 'Ap kreye Admin...' : 'Création...')
+                  : (lang === 'ht' ? '👑 Kreye Admin Reyèl & Antre' : '👑 Créer l\'Admin Réel & Entrer')}
+              </button>
+            </form>
+          ) : (
+          <>
           <div className="login-mode-tabs">
             <button 
               type="button"
@@ -394,6 +564,8 @@ export default function LoginScreen({ lang, t, theme, config, onToggleTheme, onT
           )}
 
           {/* Registered Device / Terminal POS ID Banner */}
+          </>
+          )}
           <div style={{
             marginTop: '1.25rem',
             paddingTop: '0.85rem',

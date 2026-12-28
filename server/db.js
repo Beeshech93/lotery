@@ -65,9 +65,7 @@ export function getLocalDrawDate(timeZone = 'America/New_York', date = new Date(
   }
 }
 
-const DEFAULT_USERS = [
-  { id: 'usr_admin', username: 'admin', pin: '5090', password: 'admin509', name: 'Administrateur Central LOTO509', role: 'admin', posId: 'POS-ADMIN-00', branchName: 'Direksyon Jeneral LOTO509', country: 'HT', teamName: 'Direksyon Santral', supervisorId: null, enabled: true, commissionRate: 8.0, moderatorCommissionRate: 2.0 }
-];
+const DEFAULT_USERS = [];
 
 // Ensure local data folder exists as backup/cache
 try {
@@ -412,17 +410,7 @@ class Store {
         }
       }
 
-      // Seed or ensure default users (Admin, Moderator, Agents)
-      for (const u of DEFAULT_USERS) {
-        await client.query(`
-          INSERT INTO loto_users (id, username, pin, password, name, role, pos_id, branch_name, country, team_name, supervisor_id, enabled)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, true)
-          ON CONFLICT (username) DO UPDATE SET
-            team_name = COALESCE(loto_users.team_name, EXCLUDED.team_name),
-            supervisor_id = COALESCE(loto_users.supervisor_id, EXCLUDED.supervisor_id),
-            role = COALESCE(loto_users.role, EXCLUDED.role)
-        `, [u.id, u.username, u.pin, u.password, u.name, u.role, u.posId, u.branchName, u.country, u.teamName, u.supervisorId]);
-      }
+      // No auto-seeded demo/default users: real Admin is created via first-run setup (/api/auth/setup-admin)
     } catch (err) {
       console.warn('[POSTGRES] ensureSchema notice:', err.message);
     }
@@ -1825,6 +1813,14 @@ class Store {
     }
 
     throw new Error('PIN oswa modpas la pa kòrèk / Identifiants incorrects');
+  }
+
+  async hasAdmin() {
+    if (this.pgPool) {
+      const res = await this.pgPool.query("SELECT COUNT(*)::int AS cnt FROM loto_users WHERE role = 'admin'");
+      return (res.rows[0]?.cnt || 0) > 0;
+    }
+    return false;
   }
 
   async getAgents(filter = {}) {

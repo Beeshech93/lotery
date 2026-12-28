@@ -188,7 +188,4 @@ VALUES
   ('ga_evening', 'GA', 'Géorgie Soir', 'Jòdja Swè', 'evening', '18:45', '19:00', 'America/New_York', true, NULL)
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO loto_users (id, username, pin, password, name, role, pos_id, branch_name, country, team_name, supervisor_id, enabled)
-VALUES
-  ('usr_admin', 'admin', '5090', 'admin509', 'Administrateur Central LOTO509', 'admin', 'POS-ADMIN-00', 'Direksyon Jeneral LOTO509', 'HT', 'Direksyon Santral', NULL, true)
-ON CONFLICT (username) DO NOTHING;
+-- No default users inserted: register your real Admin directly on the first launch screen.

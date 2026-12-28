@@ -288,42 +288,9 @@ export async function runMigration() {
         }
       }
 
-      // Seed initial Admin user only (production clean)
-      const defaultUsers = [
-        { id: 'usr_admin', username: 'admin', pin: '5090', password: 'admin509', name: 'Administrateur Central LOTO509', role: 'admin', pos_id: 'POS-ADMIN-00', branch_name: 'Direksyon Jeneral LOTO509', country: 'HT', team_name: 'Direksyon Santral', supervisor_id: null }
-      ];
-
-      for (const u of defaultUsers) {
-        await client.query(`
-          INSERT INTO loto_users (id, username, pin, password, name, role, pos_id, branch_name, country, team_name, supervisor_id, enabled)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, true)
-          ON CONFLICT (username) DO UPDATE SET
-            team_name = EXCLUDED.team_name,
-            supervisor_id = EXCLUDED.supervisor_id,
-            role = EXCLUDED.role,
-            name = EXCLUDED.name,
-            branch_name = EXCLUDED.branch_name,
-            pos_id = EXCLUDED.pos_id
-        `, [u.id, u.username, u.pin, u.password, u.name, u.role, u.pos_id, u.branch_name, u.country, u.team_name, u.supervisor_id]);
-      }
-
-      console.log('[MIGRATION] Seeding and team structure completed.');
+      console.log('[MIGRATION] Seeding completed (no default users; register first real Admin in the app).');
     } else {
-      console.log('[MIGRATION] Database already contains records. Ensuring Admin account exists...');
-      const defaultUsers = [
-        { id: 'usr_admin', username: 'admin', pin: '5090', password: 'admin509', name: 'Administrateur Central LOTO509', role: 'admin', pos_id: 'POS-ADMIN-00', branch_name: 'Direksyon Jeneral LOTO509', country: 'HT', team_name: 'Direksyon Santral', supervisor_id: null }
-      ];
-
-      for (const u of defaultUsers) {
-        await client.query(`
-          INSERT INTO loto_users (id, username, pin, password, name, role, pos_id, branch_name, country, team_name, supervisor_id, enabled)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, true)
-          ON CONFLICT (username) DO UPDATE SET
-            team_name = COALESCE(loto_users.team_name, EXCLUDED.team_name),
-            supervisor_id = COALESCE(loto_users.supervisor_id, EXCLUDED.supervisor_id),
-            role = COALESCE(loto_users.role, EXCLUDED.role)
-        `, [u.id, u.username, u.pin, u.password, u.name, u.role, u.pos_id, u.branch_name, u.country, u.team_name, u.supervisor_id]);
-      }
+      console.log('[MIGRATION] Database already contains records.');
     }
 
   } catch (err) {
