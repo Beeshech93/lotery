@@ -129,6 +129,9 @@ CREATE TABLE IF NOT EXISTS loto_pos_controls (
   status VARCHAR(50) DEFAULT 'conforme',
   notes TEXT,
   cash_verified NUMERIC DEFAULT 0,
+  expected_balance NUMERIC DEFAULT 0,
+  supervisor_received NUMERIC DEFAULT 0,
+  missing_balance NUMERIC DEFAULT 0,
   device_id_verified VARCHAR(255)
 );
 

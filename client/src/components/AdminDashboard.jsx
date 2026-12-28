@@ -40,6 +40,8 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
   const [posControlStatus, setPosControlStatus] = useState('conforme');
   const [posControlNotes, setPosControlNotes] = useState('');
   const [posControlCash, setPosControlCash] = useState('');
+  const [posControlExpected, setPosControlExpected] = useState('');
+  const [posControlReceived, setPosControlReceived] = useState('');
   const [posControlDeviceId, setPosControlDeviceId] = useState('');
   const [posControlSubmitting, setPosControlSubmitting] = useState(false);
   const [posControlSuccessMsg, setPosControlSuccessMsg] = useState('');
@@ -425,7 +427,10 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
     setPosControlTarget(agent);
     setPosControlStatus(agent.controlStatus || 'conforme');
     setPosControlNotes(agent.controlNotes || '');
-    setPosControlCash('');
+    const defaultExpected = Number(agent.todaySales || 0);
+    setPosControlExpected(defaultExpected > 0 ? defaultExpected.toFixed(2) : '');
+    setPosControlReceived('');
+    setPosControlCash(defaultExpected > 0 ? defaultExpected.toFixed(2) : '');
     setPosControlDeviceId(agent.deviceFingerprint || agent.posId || '');
     setPosControlSuccessMsg('');
     setPosControlErrorMsg('');
@@ -439,6 +444,10 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
     setPosControlSuccessMsg('');
 
     try {
+      const expectedNum = Number(posControlExpected || 0);
+      const receivedNum = Number(posControlReceived || 0);
+      const missingNum = expectedNum - receivedNum;
+
       const res = await fetch('/api/pos/control', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -448,7 +457,10 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
           controlledBy: currentUser?.name || currentUser?.username || 'Administrateur Central',
           status: posControlStatus,
           notes: posControlNotes,
-          cashVerified: Number(posControlCash || 0),
+          cashVerified: Number(posControlCash || receivedNum || 0),
+          expectedBalance: expectedNum,
+          supervisorReceived: receivedNum,
+          missingBalance: missingNum,
           deviceIdVerified: posControlDeviceId || null,
           requesterRole: currentUser?.role || 'admin'
         })
@@ -3569,50 +3581,125 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
                 </select>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '6px' }}>
-                    {lang === 'ht' ? "Lajan nan Kès Verifye" : "Espèces vérifiées en caisse"}
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="0.00"
-                    value={posControlCash}
-                    onChange={e => setPosControlCash(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: '8px',
-                      background: 'rgba(0,0,0,0.3)',
-                      border: '1px solid rgba(255,255,255,0.15)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.9rem'
-                    }}
-                  />
+              {/* Cash Reconciliation & Supervisor Handoff */}
+              <div style={{
+                background: 'rgba(16, 185, 129, 0.08)',
+                border: '1px solid rgba(16, 185, 129, 0.3)',
+                borderRadius: '10px',
+                padding: '10px 12px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px'
+              }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  💵 {lang === 'ht' ? "Kontwòl Lajan Kach (Efektif)" : "Contrôle Espèces & Remise Superviseur"}
                 </div>
 
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '6px' }}>
-                    {lang === 'ht' ? "ID Aparèy Verifye" : "ID Appareil Vérifié"}
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="ex: SUNMI-V2S-9842"
-                    value={posControlDeviceId}
-                    onChange={e => setPosControlDeviceId(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: '8px',
-                      background: 'rgba(0,0,0,0.3)',
-                      border: '1px solid rgba(255,255,255,0.15)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.85rem'
-                    }}
-                  />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, marginBottom: '4px', opacity: 0.9 }}>
+                      {lang === 'ht' ? "Balans Atann (Vant)" : "Solde Attendu"}
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="0.00"
+                      value={posControlExpected}
+                      onChange={e => setPosControlExpected(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '9px 10px',
+                        borderRadius: '8px',
+                        background: 'rgba(0,0,0,0.35)',
+                        border: '1px solid rgba(255,255,255,0.18)',
+                        color: '#38bdf8',
+                        fontWeight: 700,
+                        fontSize: '0.92rem'
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, marginBottom: '4px', opacity: 0.9 }}>
+                      {lang === 'ht' ? "Sipèvizè Resevwa (Kach)" : "Reçu par le Superviseur"}
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      required
+                      placeholder="0.00"
+                      value={posControlReceived}
+                      onChange={e => {
+                        setPosControlReceived(e.target.value);
+                        setPosControlCash(e.target.value);
+                      }}
+                      style={{
+                        width: '100%',
+                        padding: '9px 10px',
+                        borderRadius: '8px',
+                        background: 'rgba(0,0,0,0.35)',
+                        border: '1px solid rgba(16,185,129,0.5)',
+                        color: '#4ade80',
+                        fontWeight: 800,
+                        fontSize: '0.92rem'
+                      }}
+                    />
+                  </div>
                 </div>
+
+                {(() => {
+                  const exp = Number(posControlExpected || 0);
+                  const rec = Number(posControlReceived || 0);
+                  const diff = exp - rec;
+                  const isExact = Math.abs(diff) < 0.01;
+                  const isMissing = diff > 0.01;
+                  return (
+                    <div style={{
+                      padding: '8px 10px',
+                      borderRadius: '8px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      fontSize: '0.84rem',
+                      fontWeight: 800,
+                      background: isExact ? 'rgba(34,197,94,0.18)' : isMissing ? 'rgba(239,68,68,0.2)' : 'rgba(245,158,11,0.18)',
+                      color: isExact ? '#4ade80' : isMissing ? '#fca5a5' : '#fde047',
+                      border: `1px solid ${isExact ? 'rgba(34,197,94,0.4)' : isMissing ? 'rgba(239,68,68,0.45)' : 'rgba(245,158,11,0.45)'}`
+                    }}>
+                      <span>
+                        {isExact
+                          ? (lang === 'ht' ? '✅ BALANS EGZAK (Pa gen mank)' : '✅ SOLDE EXACT (Aucun manque)')
+                          : isMissing
+                            ? (lang === 'ht' ? '🚨 LAJAN KI MANKE (Balans):' : '🚨 SOLDE MANQUANT:')
+                            : (lang === 'ht' ? 'ℹ️ SÒPLAN / EKSE:' : 'ℹ️ EXCÉDENT:')}
+                      </span>
+                      <span className="mono">{currencySymbol} {Math.abs(diff).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '6px' }}>
+                  {lang === 'ht' ? "ID Aparèy Verifye" : "ID Appareil Vérifié"}
+                </label>
+                <input
+                  type="text"
+                  placeholder="ex: SUNMI-V2S-9842"
+                  value={posControlDeviceId}
+                  onChange={e => setPosControlDeviceId(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                    background: 'rgba(0,0,0,0.3)',
+                    border: '1px solid rgba(255,255,255,0.15)',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.85rem'
+                  }}
+                />
               </div>
 
               <div>
@@ -3826,25 +3913,40 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
                           {item.status === 'conforme' ? "✅ Conforme" : item.status === 'observation' ? "⚠️ Avec réserve" : "🚨 Anomalie"}
                         </span>
                         <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>
-                          {new Date(item.controlled_at).toLocaleDateString()} {new Date(item.controlled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          {new Date(item.controlledAt || item.controlled_at).toLocaleDateString()} {new Date(item.controlledAt || item.controlled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       </div>
                       <div style={{ fontSize: '0.78rem', opacity: 0.8 }}>
-                        Oditè: <strong style={{ color: '#38bdf8' }}>{item.controlled_by}</strong>
+                        {lang === 'ht' ? 'Sipèvizè:' : 'Superviseur:'} <strong style={{ color: '#38bdf8' }}>{item.controlledBy || item.controlled_by}</strong>
                       </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '8px', fontSize: '0.78rem', marginBottom: '6px' }}>
-                      {item.cash_verified !== null && item.cash_verified !== undefined && (
-                        <div>
-                          <span style={{ opacity: 0.7 }}>Lajan kès verifye: </span>
-                          <strong style={{ color: '#4ade80' }}>{currencySymbol} {Number(item.cash_verified).toFixed(2)}</strong>
-                        </div>
-                      )}
-                      {item.device_id_verified && (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: '8px', fontSize: '0.78rem', marginBottom: '6px', background: 'rgba(2,6,23,0.45)', padding: '8px 10px', borderRadius: '8px' }}>
+                      <div>
+                        <span style={{ opacity: 0.7, display: 'block', fontSize: '0.68rem' }}>{lang === 'ht' ? 'Balans Atann' : 'Solde Attendu'}</span>
+                        <strong style={{ color: '#38bdf8' }}>{currencySymbol} {Number(item.expectedBalance ?? item.expected_balance ?? 0).toFixed(2)}</strong>
+                      </div>
+                      <div>
+                        <span style={{ opacity: 0.7, display: 'block', fontSize: '0.68rem' }}>{lang === 'ht' ? 'Sipèvizè Resevwa' : 'Reçu Superviseur'}</span>
+                        <strong style={{ color: '#4ade80' }}>{currencySymbol} {Number(item.supervisorReceived ?? item.supervisor_received ?? item.cashVerified ?? item.cash_verified ?? 0).toFixed(2)}</strong>
+                      </div>
+                      {(() => {
+                        const miss = Number(item.missingBalance ?? item.missing_balance ?? 0);
+                        return (
+                          <div>
+                            <span style={{ opacity: 0.7, display: 'block', fontSize: '0.68rem' }}>
+                              {miss > 0.01 ? (lang === 'ht' ? 'Manke nan Balans' : 'Manquant') : miss < -0.01 ? (lang === 'ht' ? 'Sòplan' : 'Excédent') : (lang === 'ht' ? 'Balans' : 'Solde')}
+                            </span>
+                            <strong style={{ color: miss > 0.01 ? '#f87171' : miss < -0.01 ? '#facc15' : '#4ade80' }}>
+                              {miss > 0.01 ? `-${currencySymbol} ${miss.toFixed(2)}` : miss < -0.01 ? `+${currencySymbol} ${Math.abs(miss).toFixed(2)}` : '✅ Egzak'}
+                            </strong>
+                          </div>
+                        );
+                      })()}
+                      {(item.deviceIdVerified || item.device_id_verified) && (
                         <div>
                           <span style={{ opacity: 0.7 }}>Aparèy verifye: </span>
-                          <span className="mono" style={{ color: '#60a5fa' }}>{item.device_id_verified}</span>
+                          <span className="mono" style={{ color: '#60a5fa' }}>{item.deviceIdVerified || item.device_id_verified}</span>
                         </div>
                       )}
                     </div>

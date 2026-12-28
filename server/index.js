@@ -351,9 +351,13 @@ app.post('/api/auth/agents/:id/commission', async (req, res) => {
 // POS Management & Audit Control Endpoints
 app.post('/api/pos/control', async (req, res) => {
   try {
-    const { posId, userId, controlledBy, status, notes, cashVerified, deviceIdVerified, requesterRole } = req.body;
-    if (requesterRole && requesterRole !== 'admin') {
-      return res.status(403).json({ error: 'Sèl Admin Santral ki gen dwa fè kontwòl ak odit POS / Seul l\'Admin peut effectuer le contrôle POS' });
+    const {
+      posId, userId, controlledBy, status, notes,
+      cashVerified, expectedBalance, supervisorReceived, missingBalance,
+      deviceIdVerified, requesterRole
+    } = req.body;
+    if (requesterRole && requesterRole !== 'admin' && requesterRole !== 'moderator') {
+      return res.status(403).json({ error: 'Sèl Admin oswa Sipèvizè ki gen dwa fè kontwòl POS / Seul l\'Admin ou Superviseur peut effectuer le contrôle POS' });
     }
     const result = await db.recordPosControl({
       posId,
@@ -362,6 +366,9 @@ app.post('/api/pos/control', async (req, res) => {
       status,
       notes,
       cashVerified,
+      expectedBalance,
+      supervisorReceived,
+      missingBalance,
       deviceIdVerified
     });
     res.json(result);

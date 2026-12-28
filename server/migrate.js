@@ -178,8 +178,14 @@ export async function runMigration() {
           status VARCHAR(50) DEFAULT 'conforme',
           notes TEXT,
           cash_verified NUMERIC DEFAULT 0,
+          expected_balance NUMERIC DEFAULT 0,
+          supervisor_received NUMERIC DEFAULT 0,
+          missing_balance NUMERIC DEFAULT 0,
           device_id_verified VARCHAR(255)
         );
+        ALTER TABLE loto_pos_controls ADD COLUMN IF NOT EXISTS expected_balance NUMERIC DEFAULT 0;
+        ALTER TABLE loto_pos_controls ADD COLUMN IF NOT EXISTS supervisor_received NUMERIC DEFAULT 0;
+        ALTER TABLE loto_pos_controls ADD COLUMN IF NOT EXISTS missing_balance NUMERIC DEFAULT 0;
         CREATE INDEX IF NOT EXISTS idx_pos_controls_pos ON loto_pos_controls(pos_id, controlled_at DESC);
       `);
       console.log('[MIGRATION] country, team_name, supervisor_id, commission rates, pos control columns and loto_pos_controls table ensured.');

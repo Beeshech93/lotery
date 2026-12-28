@@ -414,6 +414,26 @@ class Store {
         CREATE INDEX IF NOT EXISTS idx_tickets_barcode ON loto_tickets(barcode);
         CREATE INDEX IF NOT EXISTS idx_tickets_security ON loto_tickets(security_code);
         CREATE INDEX IF NOT EXISTS idx_results_draw ON loto_results(draw_id, draw_date);
+
+        CREATE TABLE IF NOT EXISTS loto_pos_controls (
+          id VARCHAR(100) PRIMARY KEY,
+          pos_id VARCHAR(100) NOT NULL,
+          user_id VARCHAR(50),
+          username VARCHAR(100),
+          controlled_by VARCHAR(100) NOT NULL,
+          controlled_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+          status VARCHAR(50) DEFAULT 'conforme',
+          notes TEXT,
+          cash_verified NUMERIC DEFAULT 0,
+          expected_balance NUMERIC DEFAULT 0,
+          supervisor_received NUMERIC DEFAULT 0,
+          missing_balance NUMERIC DEFAULT 0,
+          device_id_verified VARCHAR(255)
+        );
+        ALTER TABLE loto_pos_controls ADD COLUMN IF NOT EXISTS expected_balance NUMERIC DEFAULT 0;
+        ALTER TABLE loto_pos_controls ADD COLUMN IF NOT EXISTS supervisor_received NUMERIC DEFAULT 0;
+        ALTER TABLE loto_pos_controls ADD COLUMN IF NOT EXISTS missing_balance NUMERIC DEFAULT 0;
+        CREATE INDEX IF NOT EXISTS idx_pos_controls_pos ON loto_pos_controls(pos_id, controlled_at DESC);
       `);
 
       // Seed config if empty
@@ -2209,11 +2229,16 @@ class Store {
   }
 
   // POS Management & Audit Control Methods
-  async recordPosControl({ posId, userId, controlledBy = 'Administrateur Central', status = 'conforme', notes = '', cashVerified = 0, deviceIdVerified = null }) {
+  async recordPosControl({ posId, userId, controlledBy = 'Administrateur Central', status = 'conforme', notes = '', cashVerified = 0, expectedBalance = 0, supervisorReceived = 0, missingBalance = null, deviceIdVerified = null }) {
     const now = new Date().toISOString();
     const controlId = `ctrl_${Date.now()}_${Math.floor(10 + Math.random() * 89)}`;
     const cleanStatus = ['conforme', 'observation', 'anomalie'].includes(status) ? status : 'conforme';
     const numCash = Number(cashVerified || 0);
+    const numExpected = Number(expectedBalance || 0);
+    const numReceived = Number(supervisorReceived || 0);
+    const numMissing = missingBalance !== null && missingBalance !== undefined
+      ? Number(missingBalance)
+      : (numExpected - numReceived);
 
     let updatedUser = null;
 
@@ -2237,10 +2262,10 @@ class Store {
           updatedUser = userRes.rows[0];
         }
 
-        // 2. Insert into audit history table
+        // 2. Insert into audit history table with cash reconciliation & supervisor handoff
         await this.pgPool.query(`
-          INSERT INTO loto_pos_controls (id, pos_id, user_id, username, controlled_by, controlled_at, status, notes, cash_verified, device_id_verified)
-          VALUES ($1, $2, $3, $4, $5, NOW(), $6, $7, $8, $9)
+          INSERT INTO loto_pos_controls (id, pos_id, user_id, username, controlled_by, controlled_at, status, notes, cash_verified, expected_balance, supervisor_received, missing_balance, device_id_verified)
+          VALUES ($1, $2, $3, $4, $5, NOW(), $6, $7, $8, $9, $10, $11, $12)
         `, [
           controlId, 
           posId || updatedUser?.pos_id || 'POS-GENERIC', 
@@ -2249,7 +2274,10 @@ class Store {
           controlledBy, 
           cleanStatus, 
           notes, 
-          numCash, 
+          numCash,
+          numExpected,
+          numReceived,
+          numMissing,
           deviceIdVerified
         ]);
       } catch (err) {
@@ -2281,6 +2309,9 @@ class Store {
       status: cleanStatus,
       notes,
       cashVerified: numCash,
+      expectedBalance: numExpected,
+      supervisorReceived: numReceived,
+      missingBalance: numMissing,
       deviceIdVerified,
       user: updatedUser
     };
@@ -2306,6 +2337,9 @@ class Store {
           status: r.status,
           notes: r.notes,
           cashVerified: Number(r.cash_verified || 0),
+          expectedBalance: Number(r.expected_balance || 0),
+          supervisorReceived: Number(r.supervisor_received || 0),
+          missingBalance: Number(r.missing_balance || 0),
           deviceIdVerified: r.device_id_verified
         }));
       } catch (err) {
