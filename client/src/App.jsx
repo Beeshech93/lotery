@@ -70,8 +70,50 @@ export default function App() {
     sounds.tap();
     setCurrentUser(null);
     localStorage.removeItem('loto509_user');
+    localStorage.removeItem('loto509_last_activity');
     setActiveTab('pos');
   };
+
+  // Auto-logout after 10 minutes of inactivity (including across reloads/tabs)
+  useEffect(() => {
+    if (!currentUser) return;
+
+    const IDLE_LIMIT_MS = 10 * 60 * 1000; // 10 minutes
+    const ACTIVITY_KEY = 'loto509_last_activity';
+
+    const performAutoLogout = () => {
+      localStorage.removeItem('loto509_user');
+      localStorage.removeItem(ACTIVITY_KEY);
+      setCurrentUser(null);
+      setActiveTab('pos');
+    };
+
+    // Check immediately if already expired from a previous visit/tab
+    const storedLast = Number(localStorage.getItem(ACTIVITY_KEY) || 0);
+    if (storedLast && Date.now() - storedLast >= IDLE_LIMIT_MS) {
+      performAutoLogout();
+      return;
+    }
+
+    let idleTimer = null;
+    const resetTimer = () => {
+      const now = Date.now();
+      localStorage.setItem(ACTIVITY_KEY, String(now));
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        performAutoLogout();
+      }, IDLE_LIMIT_MS);
+    };
+
+    const events = ['mousedown', 'mousemove', 'keydown', 'touchstart', 'scroll', 'click'];
+    events.forEach(ev => window.addEventListener(ev, resetTimer, { passive: true }));
+    resetTimer();
+
+    return () => {
+      if (idleTimer) clearTimeout(idleTimer);
+      events.forEach(ev => window.removeEventListener(ev, resetTimer));
+    };
+  }, [currentUser]);
 
   // Login success handler
   const handleLoginSuccess = (user) => {
