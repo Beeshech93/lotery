@@ -99,24 +99,8 @@ export default function LoginScreen({ lang, t, theme, config, onToggleTheme, onT
       {/* Top Header Utilities */}
       <header className="login-top-bar">
         <div className="login-brand-mini">
-          <div
-            className="brand-logo-badge small"
-            style={{
-              width: '46px',
-              height: '46px',
-              padding: 0,
-              borderRadius: '12px',
-              overflow: 'hidden',
-              background: '#080e1c',
-              border: '2px solid rgba(250, 204, 21, 0.8)',
-              boxShadow: '0 0 18px rgba(245, 158, 11, 0.4)'
-            }}
-          >
-            <img
-              src="/icons/icon-192.png"
-              alt="LOTO509"
-              style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scale(1.12)', display: 'block' }}
-            />
+          <div className="brand-logo-badge small logo-img-badge">
+            <img src="/icons/icon-192.png" alt="LOTO509" className="brand-logo-img" />
           </div>
           <span className="login-system-tag">LOTO509 POS & BANK</span>
         </div>
@@ -148,40 +132,10 @@ export default function LoginScreen({ lang, t, theme, config, onToggleTheme, onT
         <div className="login-card">
           {/* Brand & Title */}
           <div className="login-card-header">
-            <div
-              className="login-logo-hero"
-              style={{
-                padding: 0,
-                overflow: 'hidden',
-                width: '128px',
-                height: '128px',
-                borderRadius: '28px',
-                background: '#080e1c',
-                border: '2.5px solid rgba(250, 204, 21, 0.9)',
-                boxShadow: '0 0 42px rgba(245, 158, 11, 0.45), 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 0 4px rgba(250, 204, 21, 0.14)',
-                marginBottom: '0.75rem'
-              }}
-            >
-              <img
-                src="/icons/icon-512.png"
-                alt="LOTO509"
-                style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scale(1.08)', display: 'block' }}
-              />
+            <div className="login-logo-hero logo-img-hero">
+              <img src="/icons/icon-512.png" alt="LOTO509" className="brand-logo-img" />
             </div>
-            <h1
-              className="login-title"
-              style={{
-                background: 'linear-gradient(135deg, #fef08a 0%, #f59e0b 55%, #d97706 100%)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                backgroundClip: 'text',
-                fontWeight: 900,
-                letterSpacing: '0.06em',
-                filter: 'drop-shadow(0 2px 14px rgba(245, 158, 11, 0.3))'
-              }}
-            >
-              LOTO509
-            </h1>
+            <h1 className="login-title brand-title-gold">LOTO509</h1>
             <p className="login-subtitle">
               {lang === 'ht' 
                 ? "Sistèm Nasyonal Bòlèt • Tèminal Touch POS & Bank" 

@@ -231,39 +231,11 @@ export default function App() {
       {/* Top Main Navigation Bar */}
       <header className="pos-navbar no-print">
         <div className="navbar-brand">
-          <div
-            className="brand-logo-badge"
-            title="LOTO509"
-            style={{
-              width: '56px',
-              height: '56px',
-              padding: 0,
-              borderRadius: '14px',
-              overflow: 'hidden',
-              background: '#080e1c',
-              border: '2px solid rgba(250, 204, 21, 0.85)',
-              boxShadow: '0 0 22px rgba(245, 158, 11, 0.45), 0 6px 18px rgba(0, 0, 0, 0.45)',
-              flexShrink: 0
-            }}
-          >
-            <img
-              src="/icons/icon-512.png"
-              alt="LOTO509"
-              style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scale(1.12)', display: 'block' }}
-            />
+          <div className="brand-logo-badge logo-img-badge" title="LOTO509">
+            <img src="/icons/icon-512.png" alt="LOTO509" className="brand-logo-img" />
           </div>
           <div>
-            <h1
-              className="brand-title"
-              style={{
-                background: 'linear-gradient(135deg, #fef08a 0%, #f59e0b 60%, #d97706 100%)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                backgroundClip: 'text',
-                fontWeight: 900,
-                letterSpacing: '0.04em'
-              }}
-            >
+            <h1 className="brand-title brand-title-gold">
               {config?.companyName || t.appTitle}
             </h1>
             <p className="brand-subtitle">{config?.companySubtitle || t.appSubtitle}</p>
