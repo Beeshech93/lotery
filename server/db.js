@@ -324,6 +324,7 @@ class Store {
           name_fr VARCHAR(100) NOT NULL,
           name_ht VARCHAR(100) NOT NULL,
           time_period VARCHAR(20) NOT NULL,
+          open_time VARCHAR(10) DEFAULT '00:00',
           cutoff_time VARCHAR(10) NOT NULL,
           draw_time VARCHAR(10) NOT NULL,
           timezone VARCHAR(50) DEFAULT 'America/New_York',
@@ -331,6 +332,7 @@ class Store {
           manual_override VARCHAR(20),
           updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
         );
+        ALTER TABLE loto_draws ADD COLUMN IF NOT EXISTS open_time VARCHAR(10) DEFAULT '00:00';
 
         CREATE TABLE IF NOT EXISTS loto_tickets (
           id VARCHAR(50) PRIMARY KEY,
@@ -505,6 +507,7 @@ class Store {
           nameFr: d.name_fr,
           nameHt: d.name_ht,
           timePeriod: d.time_period,
+          openTime: d.open_time || '00:00',
           cutoffTime: d.cutoff_time,
           drawTime: d.draw_time,
           timeZone: d.timezone || 'America/New_York',
@@ -764,24 +767,74 @@ class Store {
     const minute = parseInt(parts.find(p => p.type === 'minute').value, 10);
     const currentMinutes = hour * 60 + minute;
 
-    const [cutoffH, cutoffM] = draw.cutoffTime.split(':').map(Number);
+    const [cutoffH, cutoffM] = String(draw.cutoffTime || '23:59').split(':').map(Number);
     const cutoffMinutes = cutoffH * 60 + cutoffM;
 
-    if (currentMinutes < cutoffMinutes) {
-      // Before cutoff → OPEN for today's draw
-      const diff = cutoffMinutes - currentMinutes;
-      return { status: 'open', closesInMinutes: diff };
-    } else {
-      // At or after cutoff → CLOSED for today
-      // Reopens at midnight for tomorrow's draw cycle
-      const reopensInMinutes = (24 * 60 - currentMinutes);
+    const openStr = draw.openTime || '00:00';
+    const [openH, openM] = String(openStr).split(':').map(Number);
+    const openMinutes = openH * 60 + openM;
+
+    // Normal same-day window: openMinutes <= current < cutoffMinutes
+    if (openMinutes <= cutoffMinutes) {
+      if (currentMinutes < openMinutes) {
+        return { status: 'closed', closesInMinutes: 0, reopensInMinutes: openMinutes - currentMinutes };
+      }
+      if (currentMinutes < cutoffMinutes) {
+        return { status: 'open', closesInMinutes: cutoffMinutes - currentMinutes };
+      }
+      const reopensInMinutes = (24 * 60 - currentMinutes) + openMinutes;
       return { status: 'closed', closesInMinutes: 0, reopensInMinutes };
     }
+
+    // Overnight window (e.g. open 22:00, close 14:00 next day)
+    if (currentMinutes >= openMinutes) {
+      return { status: 'open', closesInMinutes: (24 * 60 - currentMinutes) + cutoffMinutes };
+    }
+    if (currentMinutes < cutoffMinutes) {
+      return { status: 'open', closesInMinutes: cutoffMinutes - currentMinutes };
+    }
+    return { status: 'closed', closesInMinutes: 0, reopensInMinutes: openMinutes - currentMinutes };
   }
 
   isDrawOpen(draw) {
     const status = this.getDrawStatus(draw);
     return status.status === 'open';
+  }
+
+  async updateDrawSchedule(drawId, { openTime, cutoffTime, drawTime, timeZone }) {
+    const draw = this.data.draws.find(d => d.id === drawId);
+    if (!draw) throw new Error("Tiraj sa a pa egziste / Tirage non trouvé");
+
+    const timeRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
+    const newOpen = openTime !== undefined ? String(openTime).trim() : (draw.openTime || '00:00');
+    const newCutoff = cutoffTime !== undefined ? String(cutoffTime).trim() : draw.cutoffTime;
+    const newDraw = drawTime !== undefined ? String(drawTime).trim() : draw.drawTime;
+    const newTz = timeZone ? String(timeZone).trim() : (draw.timeZone || 'America/New_York');
+
+    if (!timeRegex.test(newOpen)) throw new Error("Lè ouvèti pa valid (fòma HH:MM) / Heure d'ouverture invalide");
+    if (!timeRegex.test(newCutoff)) throw new Error("Lè fèmti pa valid (fòma HH:MM) / Heure de fermeture invalide");
+    if (!timeRegex.test(newDraw)) throw new Error("Lè tiraj pa valid (fòma HH:MM) / Heure du tirage invalide");
+
+    draw.openTime = newOpen;
+    draw.cutoffTime = newCutoff;
+    draw.drawTime = newDraw;
+    draw.timeZone = newTz;
+
+    if (this.pgPool) {
+      try {
+        await this.pgPool.query(`
+          UPDATE loto_draws
+          SET open_time = $1, cutoff_time = $2, draw_time = $3, timezone = $4, updated_at = NOW()
+          WHERE id = $5
+        `, [newOpen, newCutoff, newDraw, newTz, drawId]);
+      } catch (err) {
+        console.error('[POSTGRES] Failed to persist draw schedule:', err.message);
+        throw err;
+      }
+    }
+
+    this.saveToLocal();
+    return draw;
   }
 
   async toggleDrawOverride(drawId, overrideStatus) {

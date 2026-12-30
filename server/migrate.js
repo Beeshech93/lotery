@@ -57,6 +57,7 @@ export async function runMigration() {
         name_fr VARCHAR(100) NOT NULL,
         name_ht VARCHAR(100) NOT NULL,
         time_period VARCHAR(20) NOT NULL,
+        open_time VARCHAR(10) DEFAULT '00:00',
         cutoff_time VARCHAR(10) NOT NULL,
         draw_time VARCHAR(10) NOT NULL,
         timezone VARCHAR(50) DEFAULT 'America/New_York',
@@ -64,6 +65,7 @@ export async function runMigration() {
         manual_override VARCHAR(20),
         updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
       );
+      ALTER TABLE loto_draws ADD COLUMN IF NOT EXISTS open_time VARCHAR(10) DEFAULT '00:00';
 
       -- Tickets Table
       CREATE TABLE IF NOT EXISTS loto_tickets (

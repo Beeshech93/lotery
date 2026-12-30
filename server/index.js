@@ -516,6 +516,20 @@ app.get('/api/draws', (req, res) => {
   }
 });
 
+// Draw schedule & manual override (Admin)
+app.put('/api/draws/:id/schedule', async (req, res) => {
+  try {
+    const { openTime, cutoffTime, drawTime, timeZone, requesterRole } = req.body || {};
+    if (requesterRole && requesterRole !== 'admin') {
+      return res.status(403).json({ error: 'Sèl Admin ki gen dwa chanje orè tiraj yo / Seul l\'Admin peut modifier les horaires' });
+    }
+    const draw = await db.updateDrawSchedule(req.params.id, { openTime, cutoffTime, drawTime, timeZone });
+    res.json({ success: true, draw });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 app.post('/api/draws/:id/override', async (req, res) => {
   try {
     const { status, requesterRole } = req.body; // 'open', 'closed', or null

@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS loto_draws (
   name_fr VARCHAR(100) NOT NULL,
   name_ht VARCHAR(100) NOT NULL,
   time_period VARCHAR(20) NOT NULL,
+  open_time VARCHAR(10) DEFAULT '00:00',
   cutoff_time VARCHAR(10) NOT NULL,
   draw_time VARCHAR(10) NOT NULL,
   timezone VARCHAR(50) DEFAULT 'America/New_York',

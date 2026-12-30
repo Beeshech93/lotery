@@ -55,6 +55,13 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
   const [posDeviceSuccessMsg, setPosDeviceSuccessMsg] = useState('');
   const [posDeviceErrorMsg, setPosDeviceErrorMsg] = useState('');
   const [posAuditFilter, setPosAuditFilter] = useState('all');
+  const [drawScheduleTarget, setDrawScheduleTarget] = useState(null);
+  const [drawOpenInput, setDrawOpenInput] = useState('00:00');
+  const [drawCutoffInput, setDrawCutoffInput] = useState('14:15');
+  const [drawTimeInput, setDrawTimeInput] = useState('14:30');
+  const [drawScheduleSaving, setDrawScheduleSaving] = useState(false);
+  const [drawScheduleError, setDrawScheduleError] = useState('');
+  const [drawScheduleSuccess, setDrawScheduleSuccess] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [showAddAgent, setShowAddAgent] = useState(false);
   const [showAddBlock, setShowAddBlock] = useState(false);
@@ -1362,7 +1369,12 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
                     <div className="draw-item-header">
                       <div>
                         <h4 className="draw-item-name">{name}</h4>
-                        <span className="draw-item-time">{draw.drawTime}</span>
+                        <span className="draw-item-time" style={{ display: 'block', fontSize: '0.68rem', opacity: 0.85 }}>
+                          {lang === 'ht' ? 'Ouvri' : 'Ouv.'} {draw.openTime || '00:00'} • {lang === 'ht' ? 'Fèmen' : 'Ferm.'} {draw.cutoffTime}
+                        </span>
+                        <span style={{ display: 'block', fontSize: '0.64rem', opacity: 0.65 }}>
+                          {lang === 'ht' ? 'Tiraj' : 'Tirage'}: {draw.drawTime}
+                        </span>
                       </div>
                       <span className={`draw-state-tag ${isClosed ? 'closed' : 'open'}`}>
                         {isClosed ? (t.drawClosed || "FÈMEN") : (t.drawOpen || "OUVÈ")}
@@ -1389,6 +1401,38 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
                         {t.autoSchedule || "Otomatik"}
                       </button>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sounds.tap?.();
+                        setDrawScheduleTarget(draw);
+                        setDrawOpenInput(draw.openTime || '00:00');
+                        setDrawCutoffInput(draw.cutoffTime || '14:15');
+                        setDrawTimeInput(draw.drawTime || '14:30');
+                        setDrawScheduleError('');
+                        setDrawScheduleSuccess('');
+                      }}
+                      style={{
+                        marginTop: '6px',
+                        width: '100%',
+                        padding: '5px 8px',
+                        borderRadius: '6px',
+                        border: '1px solid rgba(56, 189, 248, 0.4)',
+                        background: 'rgba(56, 189, 248, 0.14)',
+                        color: '#7dd3fc',
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '5px'
+                      }}
+                    >
+                      <Clock size={12} />
+                      <span>{lang === 'ht' ? 'Orè Ouvèti / Fèmti' : 'Horaire Ouv. / Ferm.'}</span>
+                    </button>
                   </div>
                 );
               })}
@@ -4129,6 +4173,169 @@ export default function AdminDashboard({ config, draws, lang, t, onDrawsUpdated,
                       <span>{lang === 'ht' ? "Lye Aparèy la" : "Lier l'Appareil"}</span>
                     </>
                   )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Draw Manual Schedule (Open / Close / Draw Time) Modal */}
+      {drawScheduleTarget && (
+        <div
+          onClick={() => !drawScheduleSaving && setDrawScheduleTarget(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.78)',
+            backdropFilter: 'blur(5px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 10002,
+            padding: '1rem'
+          }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{
+              background: 'var(--bg-card, #0f172a)',
+              border: '1px solid rgba(56, 189, 248, 0.38)',
+              borderRadius: '16px',
+              maxWidth: '420px',
+              width: '100%',
+              padding: '1.35rem',
+              boxShadow: '0 24px 50px rgba(0, 0, 0, 0.65)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Clock size={20} color="#38bdf8" />
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800 }}>
+                    {lang === 'ht' ? 'Orè Ouvèti & Fèmti Tiraj' : 'Horaire Ouverture / Fermeture'}
+                  </h3>
+                  <div style={{ fontSize: '0.78rem', opacity: 0.75 }}>
+                    {lang === 'ht' ? drawScheduleTarget.nameHt : drawScheduleTarget.nameFr}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawScheduleTarget(null)}
+                style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer' }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setDrawScheduleSaving(true);
+                setDrawScheduleError('');
+                setDrawScheduleSuccess('');
+                try {
+                  const res = await fetch(`/api/draws/${drawScheduleTarget.id}/schedule`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      openTime: drawOpenInput,
+                      cutoffTime: drawCutoffInput,
+                      drawTime: drawTimeInput,
+                      requesterRole: currentUser?.role || 'admin'
+                    })
+                  });
+                  const data = await res.json();
+                  if (!res.ok) throw new Error(data.error || 'Erè pandan chanjman orè a');
+                  if (sounds.winner) sounds.winner(); else sounds.tap?.();
+                  setDrawScheduleSuccess(lang === 'ht' ? 'Orè anrejistre avèk siksè!' : 'Horaire enregistré avec succès !');
+                  if (onDrawsUpdated) await onDrawsUpdated();
+                  setTimeout(() => {
+                    setDrawScheduleTarget(null);
+                    setDrawScheduleSuccess('');
+                  }, 1000);
+                } catch (err) {
+                  if (sounds.error) sounds.error();
+                  setDrawScheduleError(err.message);
+                } finally {
+                  setDrawScheduleSaving(false);
+                }
+              }}
+              style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}
+            >
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '4px', color: '#4ade80' }}>
+                  🟢 {lang === 'ht' ? 'Lè Ouvèti (Kòmanse vann)' : "Heure d'ouverture (début ventes)"}
+                </label>
+                <input
+                  type="time"
+                  required
+                  value={drawOpenInput}
+                  onChange={e => setDrawOpenInput(e.target.value)}
+                  style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', background: 'rgba(2,6,23,0.75)', border: '1px solid rgba(74,222,128,0.4)', color: '#f8fafc', fontSize: '1rem', fontWeight: 700 }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '4px', color: '#f87171' }}>
+                  🔴 {lang === 'ht' ? 'Lè Fèmti (Kanpe vann)' : 'Heure de fermeture (arrêt ventes)'}
+                </label>
+                <input
+                  type="time"
+                  required
+                  value={drawCutoffInput}
+                  onChange={e => setDrawCutoffInput(e.target.value)}
+                  style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', background: 'rgba(2,6,23,0.75)', border: '1px solid rgba(248,113,113,0.4)', color: '#f8fafc', fontSize: '1rem', fontWeight: 700 }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '4px', color: '#facc15' }}>
+                  🎯 {lang === 'ht' ? 'Lè Tiraj Ofisyèl' : 'Heure officielle du tirage'}
+                </label>
+                <input
+                  type="time"
+                  required
+                  value={drawTimeInput}
+                  onChange={e => setDrawTimeInput(e.target.value)}
+                  style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', background: 'rgba(2,6,23,0.75)', border: '1px solid rgba(250,204,21,0.4)', color: '#f8fafc', fontSize: '1rem', fontWeight: 700 }}
+                />
+              </div>
+
+              <div style={{ fontSize: '0.72rem', opacity: 0.7 }}>
+                {lang === 'ht'
+                  ? `Zòn lè tiraj la: ${drawScheduleTarget.timeZone || 'America/New_York'}`
+                  : `Fuseau horaire : ${drawScheduleTarget.timeZone || 'America/New_York'}`}
+              </div>
+
+              {drawScheduleError && (
+                <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.35)', color: '#fca5a5', fontSize: '0.8rem' }}>
+                  {drawScheduleError}
+                </div>
+              )}
+
+              {drawScheduleSuccess && (
+                <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'rgba(34,197,94,0.15)', border: '1px solid rgba(34,197,94,0.35)', color: '#4ade80', fontSize: '0.8rem' }}>
+                  ✅ {drawScheduleSuccess}
+                </div>
+              )}
+
+              <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', marginTop: '0.25rem' }}>
+                <button
+                  type="button"
+                  disabled={drawScheduleSaving}
+                  onClick={() => setDrawScheduleTarget(null)}
+                  style={{ padding: '9px 14px', borderRadius: '8px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.14)', color: 'var(--text-primary)', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  {lang === 'ht' ? 'Anile' : 'Annuler'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={drawScheduleSaving}
+                  style={{ padding: '9px 16px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #0284c7, #0369a1)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  {drawScheduleSaving ? (lang === 'ht' ? 'Ap sove...' : 'Enregistrement...') : (lang === 'ht' ? 'Sove Orè a' : 'Enregistrer')}
                 </button>
               </div>
             </form>
